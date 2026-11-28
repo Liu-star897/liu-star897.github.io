@@ -1281,18 +1281,36 @@ function drawFloor(){
       if (ugImg.ok && ugImg.width){
         /* 地下剖面贴图：横向按世界坐标平铺。
            竖向不整段硬拉——坑深常常好几百，拉满会把顶上那条暖色土层拉成一大片，
-           所以暖色土层单独压到 22px 以内，剩下的深紫再拉满 */
+           所以暖色土层单独压到 22px 以内，剩下的深紫再拉满。
+           两条硬规矩：
+           ① 必须 clip 到这段缺口自己的矩形。贴图块是按世界坐标从段头开始铺的，
+              最后一块会伸出缺口右边，不裁就会糊到旁边那段地面上（下坡那侧尤其明显）。
+           ② 整张贴图往下沉一条 lip，坑口留一条暗边。不然暖色土层紧贴地面线，像贴了张纸 */
         var pH = pBot - pTop;
+        var lip = Math.min(20, Math.max(7, pH * 0.12));
+        var pTopTex = pTop + lip;
+        var pH2 = pBot - pTopTex;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(qx0, pTop, qx1 - qx0, pBot - pTop);
+        ctx.clip();
+        /* 坑口那条暗边：像洞口上沿的阴影，贴图从它下面才开始 */
+        var lg = ctx.createLinearGradient(0, pTop, 0, pTopTex);
+        lg.addColorStop(0, "rgba(22,14,36,.95)");
+        lg.addColorStop(1, "rgba(22,14,36,.55)");
+        ctx.fillStyle = lg;
+        ctx.fillRect(qx0, pTop, qx1 - qx0, lip);
         var warmSrc = Math.round(ugImg.height * 0.06);   /* 图里上面约 6% 是暖色土层 */
-        var warmDst = Math.min(22, Math.max(9, pH * 0.10));
-        var pSc = (pH - warmDst) / (ugImg.height - warmSrc);
+        var warmDst = Math.min(22, Math.max(9, pH2 * 0.10));
+        var pSc = (pH2 - warmDst) / (ugImg.height - warmSrc);
         var pDw = ugImg.width * pSc;
         var pSt = Math.floor(q0 / pDw) * pDw;
         for (var pqi = pSt; pqi < q1; pqi += pDw){
           var pqx = pqi - camX;
-          ctx.drawImage(ugImg, 0, 0, ugImg.width, warmSrc, pqx, pTop, pDw, warmDst);
-          ctx.drawImage(ugImg, 0, warmSrc, ugImg.width, ugImg.height - warmSrc, pqx, pTop + warmDst, pDw, pH - warmDst);
+          ctx.drawImage(ugImg, 0, 0, ugImg.width, warmSrc, pqx, pTopTex, pDw, warmDst);
+          ctx.drawImage(ugImg, 0, warmSrc, ugImg.width, ugImg.height - warmSrc, pqx, pTopTex + warmDst, pDw, pH2 - warmDst);
         }
+        ctx.restore();
       } else {
         var pg = ctx.createLinearGradient(0, pTop, 0, pTop + 140);
         pg.addColorStop(0, "rgba(74,58,118,.92)");
