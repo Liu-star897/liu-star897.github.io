@@ -1201,25 +1201,39 @@ function drawFloor(){
     if (isSky){
       var kx0 = gx0 - camX, kx1 = gx1 - camX;
       if (kx1 > -40 && kx0 < W + 40){
-        var kTop = Math.max(pa.y, pb.y);
+        /* 上沿要取两侧地面【在缺口边上】的高度：斜坡段的 s.y 是右端，
+           直接拿 pb.y 会让填充从比地面更高的地方开始（云海冒到地面之上） */
+        var kTop = Math.max(pa.y, (pb.slope ? pb.y0 : pb.y));
         var kBot = H - camY + 80;
         ctx.save();
         ctx.beginPath(); ctx.rect(kx0, kTop, kx1 - kx0, kBot - kTop); ctx.clip();
         if (cloudSeaImg.ok && cloudSeaImg.width){
-          /* 云海贴图：竖向拉满，横向按世界坐标平铺 */
-          var cH = kBot - kTop;
-          var cSc = cH / cloudSeaImg.height;
-          var cDw = cloudSeaImg.width * cSc;
-          var cSt = Math.floor(gx0 / cDw) * cDw;
-          for (var ci = cSt; ci < gx1; ci += cDw){
-            ctx.drawImage(cloudSeaImg, ci - camX, kTop, cDw, cH);
+          /* 上沿先垫 46px 淡蓝过渡层，让云海“化”进夜空；
+             贴图直接从 kTop 起会和夜空拼出一条直边 */
+          var fadeH = 46;
+          var fg = ctx.createLinearGradient(0, kTop, 0, kTop + fadeH + 40);
+          fg.addColorStop(0, "rgba(120,140,190,.34)");
+          fg.addColorStop(0.55, "rgba(70,92,150,.30)");
+          fg.addColorStop(1, "rgba(30,42,80,0)");
+          ctx.fillStyle = fg;
+          ctx.fillRect(kx0, kTop, kx1 - kx0, fadeH + 40);
+          var cTop = kTop + fadeH;
+          var cH = kBot - cTop;
+          if (cH > 4){
+            /* 云海贴图：竖向拉满，横向按世界坐标平铺 */
+            var cSc = cH / cloudSeaImg.height;
+            var cDw = cloudSeaImg.width * cSc;
+            var cSt = Math.floor(gx0 / cDw) * cDw;
+            for (var ci = cSt; ci < gx1; ci += cDw){
+              ctx.drawImage(cloudSeaImg, ci - camX, cTop, cDw, cH);
+            }
+            /* 贴图上沿再压一层夜色，和上面那层淡蓝接住 */
+            var cg = ctx.createLinearGradient(0, cTop, 0, cTop + 60);
+            cg.addColorStop(0, "rgba(18,26,54,.75)");
+            cg.addColorStop(1, "rgba(18,26,54,0)");
+            ctx.fillStyle = cg;
+            ctx.fillRect(kx0, cTop, kx1 - kx0, 60);
           }
-          /* 上沿压一层夜色雾：贴图上边直接和夜空相接会拼出一条直边 */
-          var cg = ctx.createLinearGradient(0, kTop, 0, kTop + 90);
-          cg.addColorStop(0, "rgba(16,22,48,.85)");
-          cg.addColorStop(1, "rgba(16,22,48,0)");
-          ctx.fillStyle = cg;
-          ctx.fillRect(kx0, kTop, kx1 - kx0, 90);
         } else {
           var kg = ctx.createLinearGradient(0, kTop, 0, kTop + 340);
           kg.addColorStop(0, "rgba(86,112,182,.30)");
@@ -1241,26 +1255,52 @@ function drawFloor(){
     }
     var sx0 = gx0 - camX, sx1 = gx1 - camX;
     if (sx1 < -40 || sx0 > W + 40) continue;
-    /* 缺口上沿取两侧地面里较低的那条（屏幕上更低 = y 更大） */
-    var pTop = Math.max(pa.y, pb.y);
+    /* 缺口上沿取两侧地面【在缺口边上】的高度（斜坡段的 s.y 是右端，不能直接用） */
+    var pTop = Math.max(pa.y, (pb.slope ? pb.y0 : pb.y));
     var pBot = H - camY + 80;
-    if (ugImg.ok && ugImg.width){
-      /* 地下剖面贴图：竖向拉满坑深，横向按世界坐标平铺。
-         图最上面那条暖色土层正好压在缺口上沿，看起来就是被挖开的断面 */
-      var pH = pBot - pTop;
-      var pSc = pH / ugImg.height;
-      var pDw = ugImg.width * pSc;
-      var pSt = Math.floor(gx0 / pDw) * pDw;
-      for (var pqi = pSt; pqi < gx1; pqi += pDw){
-        ctx.drawImage(ugImg, pqi - camX, pTop, pDw, pH);
+    /* 河段：水在 drawSea 里画过了。这里把「水占的那几段」从岩石填充里挖掉，
+       否则岩石会从水面往下糊过去，水面只剩细细一条蓝边 */
+    var spans = [[gx0, gx1]];
+    for (var sw2 = 0; sw2 < W2.seas.length; sw2++){
+      var se2 = W2.seas[sw2];
+      if (se2.x1 <= gx0 + 1 || se2.x0 >= gx1 - 1) continue;
+      var nx = [];
+      for (var sn = 0; sn < spans.length; sn++){
+        var a0 = spans[sn][0], a1 = spans[sn][1];
+        if (se2.x1 <= a0 + 1 || se2.x0 >= a1 - 1){ nx.push([a0, a1]); continue; }
+        if (se2.x0 > a0) nx.push([a0, se2.x0]);
+        if (se2.x1 < a1) nx.push([se2.x1, a1]);
       }
-    } else {
-      var pg = ctx.createLinearGradient(0, pTop, 0, pTop + 140);
-      pg.addColorStop(0, "rgba(74,58,118,.92)");
-      pg.addColorStop(0.5, "rgba(56,42,94,.97)");
-      pg.addColorStop(1, "rgba(38,26,68,1)");
-      ctx.fillStyle = pg;
-      ctx.fillRect(sx0, pTop, sx1 - sx0, pBot - pTop);
+      spans = nx;
+    }
+    for (var sk = 0; sk < spans.length; sk++){
+      var q0 = spans[sk][0], q1 = spans[sk][1];
+      if (q1 - q0 < 6) continue;
+      var qx0 = q0 - camX, qx1 = q1 - camX;
+      if (qx1 < -40 || qx0 > W + 40) continue;
+      if (ugImg.ok && ugImg.width){
+        /* 地下剖面贴图：横向按世界坐标平铺。
+           竖向不整段硬拉——坑深常常好几百，拉满会把顶上那条暖色土层拉成一大片，
+           所以暖色土层单独压到 22px 以内，剩下的深紫再拉满 */
+        var pH = pBot - pTop;
+        var warmSrc = Math.round(ugImg.height * 0.06);   /* 图里上面约 6% 是暖色土层 */
+        var warmDst = Math.min(22, Math.max(9, pH * 0.10));
+        var pSc = (pH - warmDst) / (ugImg.height - warmSrc);
+        var pDw = ugImg.width * pSc;
+        var pSt = Math.floor(q0 / pDw) * pDw;
+        for (var pqi = pSt; pqi < q1; pqi += pDw){
+          var pqx = pqi - camX;
+          ctx.drawImage(ugImg, 0, 0, ugImg.width, warmSrc, pqx, pTop, pDw, warmDst);
+          ctx.drawImage(ugImg, 0, warmSrc, ugImg.width, ugImg.height - warmSrc, pqx, pTop + warmDst, pDw, pH - warmDst);
+        }
+      } else {
+        var pg = ctx.createLinearGradient(0, pTop, 0, pTop + 140);
+        pg.addColorStop(0, "rgba(74,58,118,.92)");
+        pg.addColorStop(0.5, "rgba(56,42,94,.97)");
+        pg.addColorStop(1, "rgba(38,26,68,1)");
+        ctx.fillStyle = pg;
+        ctx.fillRect(qx0, pTop, qx1 - qx0, pBot - pTop);
+      }
     }
   }
 
