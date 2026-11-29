@@ -183,6 +183,7 @@ var bgSkyImg = slot("img/bg-sky.jpg");    /* 最远层：夜空 / 星月 */
 var ugImg = slot("img/underground.png?v=1");   /* 坑 / 地下剖面 */
 var waterImg = slot("img/water.png?v=1");      /* 河海面（图里只有水，从水面线往下） */
 var cloudSeaImg = slot("img/cloudsea.png?v=1"); /* 天空浮岛脚下的夜空云海 */
+var cloudTile = null; /* 云海贴图的「顶上淡出」副本，第一次用到时烘一次 */
 
 var cloudImg = slot("img/cloud.png");     /* 云台（横向拉伸到平台宽度） */
 var mobImgs = {
@@ -1208,31 +1209,37 @@ function drawFloor(){
         ctx.save();
         ctx.beginPath(); ctx.rect(kx0, kTop, kx1 - kx0, kBot - kTop); ctx.clip();
         if (cloudSeaImg.ok && cloudSeaImg.width){
-          /* 上沿先垫 46px 淡蓝过渡层，让云海“化”进夜空；
-             贴图直接从 kTop 起会和夜空拼出一条直边 */
-          var fadeH = 46;
-          var fg = ctx.createLinearGradient(0, kTop, 0, kTop + fadeH + 40);
-          fg.addColorStop(0, "rgba(120,140,190,.34)");
-          fg.addColorStop(0.55, "rgba(70,92,150,.30)");
-          fg.addColorStop(1, "rgba(30,42,80,0)");
-          ctx.fillStyle = fg;
-          ctx.fillRect(kx0, kTop, kx1 - kx0, fadeH + 40);
-          var cTop = kTop + fadeH;
+          /* 云海要顶到地面线。之前先垫了一条 46px 的淡蓝过渡，那层自己和夜空之间
+             就是一条横贯画面的硬边（远看就是一道暗线），这里直接去掉 */
+          var cTop = kTop;
           var cH = kBot - cTop;
           if (cH > 4){
-            /* 云海贴图：竖向拉满，横向按世界坐标平铺 */
-            var cSc = cH / cloudSeaImg.height;
-            var cDw = cloudSeaImg.width * cSc;
+            if (!cloudTile){
+              /* 源图顶上约 16% 是深蓝夜空，裁掉它，白色云团就能更早出现、显得更高 */
+              var srcTop = Math.round(cloudSeaImg.height * 0.16);
+              var th = cloudSeaImg.height - srcTop;
+              cloudTile = document.createElement("canvas");
+              cloudTile.width = cloudSeaImg.width;
+              cloudTile.height = th;
+              var tc = cloudTile.getContext("2d");
+              tc.drawImage(cloudSeaImg, 0, srcTop, cloudSeaImg.width, th, 0, 0, cloudSeaImg.width, th);
+              /* 关键：贴图自己顶上做真 alpha 淡出（destination-in），贴着夜空那圈云
+                 渐变着消失。这样就不需要往上垫任何颜色，也就不可能垫出一条横线 */
+              var tg = tc.createLinearGradient(0, 0, 0, th * 0.15);
+              tg.addColorStop(0, "rgba(0,0,0,0)");
+              tg.addColorStop(0.45, "rgba(0,0,0,.72)");
+              tg.addColorStop(1, "rgba(0,0,0,1)");
+              tc.globalCompositeOperation = "destination-in";
+              tc.fillStyle = tg;
+              tc.fillRect(0, 0, cloudTile.width, th);
+              tc.globalCompositeOperation = "source-over";
+            }
+            var cSc = cH / cloudTile.height;
+            var cDw = cloudTile.width * cSc;
             var cSt = Math.floor(gx0 / cDw) * cDw;
             for (var ci = cSt; ci < gx1; ci += cDw){
-              ctx.drawImage(cloudSeaImg, ci - camX, cTop, cDw, cH);
+              ctx.drawImage(cloudTile, ci - camX, cTop, cDw, cH);
             }
-            /* 贴图上沿再压一层夜色，和上面那层淡蓝接住 */
-            var cg = ctx.createLinearGradient(0, cTop, 0, cTop + 60);
-            cg.addColorStop(0, "rgba(18,26,54,.75)");
-            cg.addColorStop(1, "rgba(18,26,54,0)");
-            ctx.fillStyle = cg;
-            ctx.fillRect(kx0, cTop, kx1 - kx0, 60);
           }
         } else {
           var kg = ctx.createLinearGradient(0, kTop, 0, kTop + 340);
@@ -1287,7 +1294,7 @@ function drawFloor(){
               最后一块会伸出缺口右边，不裁就会糊到旁边那段地面上（下坡那侧尤其明显）。
            ② 整张贴图往下沉一条 lip，坑口留一条暗边。不然暖色土层紧贴地面线，像贴了张纸 */
         var pH = pBot - pTop;
-        var lip = Math.min(20, Math.max(7, pH * 0.12));
+        var lip = Math.min(26, Math.max(8, pH * 0.14));
         var pTopTex = pTop + lip;
         var pH2 = pBot - pTopTex;
         ctx.save();
@@ -1295,9 +1302,11 @@ function drawFloor(){
         ctx.rect(qx0, pTop, qx1 - qx0, pBot - pTop);
         ctx.clip();
         /* 坑口那条暗边：像洞口上沿的阴影，贴图从它下面才开始 */
+        /* 这条边用土色而不是黑色：黑色会显出一条生硬的暗边，土色是往下压一层土 */
         var lg = ctx.createLinearGradient(0, pTop, 0, pTopTex);
-        lg.addColorStop(0, "rgba(22,14,36,.95)");
-        lg.addColorStop(1, "rgba(22,14,36,.55)");
+        lg.addColorStop(0, "rgba(124,80,54,.95)");
+        lg.addColorStop(0.55, "rgba(126,84,56,.70)");
+        lg.addColorStop(1, "rgba(126,84,56,.22)");
         ctx.fillStyle = lg;
         ctx.fillRect(qx0, pTop, qx1 - qx0, lip);
         var warmSrc = Math.round(ugImg.height * 0.06);   /* 图里上面约 6% 是暖色土层 */
