@@ -50,6 +50,7 @@
   .pad.on{background:rgba(255,206,140,.5);transform:scale(.93)}
   .pad.l{left:3.5%}
   .pad.r{left:calc(3.5% + clamp(54px,8.4vh,74px) + 12px)}
+  .pad.d{right:calc(4.5% + clamp(62px,9.6vh,84px) + 12px)}
   .pad.j{right:4.5%;width:clamp(62px,9.6vh,84px);height:clamp(62px,9.6vh,84px);border-radius:50%}
   /* ---------- 通关奖励卡片 ---------- */
   #reward{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.97);
@@ -94,6 +95,7 @@
   <div id="pads">
     <div class="pad l" data-k="left">←<i>走</i></div>
     <div class="pad r" data-k="right">→<i>走</i></div>
+    <div class="pad d" data-k="down">↓<i>下落</i></div>
     <div class="pad j" data-k="jump">↑<i>跳</i></div>
   </div>
 </div>
@@ -645,6 +647,7 @@ var SFX = {
 /* ---------- 状态 ---------- */
 var player = { x: 70, y: FLOOR - 40, w: 28, h: 40, vy: 0, vx: 0, ground: false, runT: 0, plat: null };
 var input = { left: false, right: false };
+var dropPlat = null;
 var camX = 0, camY = 0, coinsGot = 0, state = "play", deadT = 0, holdT = 0;
 var lives = CONFIG.startLives, invT = 0, deathX = 0;
 var holding = false, hintT = 4, tAll = 0, shake = 0;
@@ -675,7 +678,7 @@ function reset(fromCp){
   player.y = FLOOR - player.h;
   var gy0 = groundYAt(player.x + player.w / 2);
   if (gy0 !== null) player.y = gy0 - player.h;
-  player.vy = 0; player.vx = 0; player.ground = false; player.plat = null;
+  player.vy = 0; player.vx = 0; player.ground = false; player.plat = null; dropPlat = null;
   input.left = false; input.right = false; holding = false;
   camX = Math.max(0, player.x - W * 0.36);
   camY = 0;
@@ -733,6 +736,10 @@ function jump(){
 }
 
 function setKey(k, on){
+  if (k === "down" && on && state === "play" && player.plat){
+    dropPlat = player.plat; player.plat = null; player.ground = false;
+    holding = false; player.vy = Math.max(player.vy, 0);
+  }
   if (k === "jump"){ if (on) jump(); else holding = false; }
   else if (k === "left" || k === "right"){ input[k] = on; }
 }
@@ -740,7 +747,8 @@ function setKey(k, on){
 var KEYMAP = {
   ArrowLeft: "left", KeyA: "left",
   ArrowRight: "right", KeyD: "right",
-  Space: "jump", ArrowUp: "jump", KeyW: "jump"
+  Space: "jump", ArrowUp: "jump", KeyW: "jump",
+  ArrowDown: "down", KeyS: "down"
 };
 
 window.addEventListener("keydown", function(e){
@@ -833,7 +841,7 @@ function reviveAt(px){
   var gy = groundYAt(px + player.w / 2);
   player.y = (gy !== null ? gy : FLOOR) - player.h;
   player.vy = 0; player.vx = 0;
-  player.ground = false; player.plat = null;
+  player.ground = false; player.plat = null; dropPlat = null;
   camX = Math.max(0, px - W * 0.36);
   state = "play"; deadT = 0; shake = 0; invT = 1.0;
   input.left = false; input.right = false; holding = false;
@@ -892,10 +900,16 @@ function update(dt){
   player.vy += CONFIG.gravity * dt;
   player.y += player.vy * dt;
 
+  /* 离开被穿过的平台后才恢复其碰撞，避免下一帧吸回。 */
+  if (dropPlat && (player.y > dropPlat.y + 16 ||
+      player.x + player.w * 0.72 <= platRect(dropPlat, tAll).x ||
+      player.x + player.w * 0.28 >= platRect(dropPlat, tAll).x + dropPlat.w)) dropPlat = null;
+
   /* 每帧重新确认脚下的平台，走出边缘后不能继续当作站在平台上 */
   player.plat = null;
   /* 平台 */
   for (var i = 0; i < W2.plats.length; i++){
+    if (W2.plats[i] === dropPlat) continue;
     var pr = platRect(W2.plats[i], tAll);
     if (pr.x > player.x + 400 || pr.x + pr.w < player.x - 200) continue;
     var on = player.x + player.w * 0.72 > pr.x && player.x + player.w * 0.28 < pr.x + pr.w;
@@ -1326,7 +1340,7 @@ function drawFloor(){
               最后一块会伸出缺口右边，不裁就会糊到旁边那段地面上（下坡那侧尤其明显）。
            ② 整张贴图往下沉一条 lip，坑口留一条暗边。不然暖色土层紧贴地面线，像贴了张纸 */
         var pH = pBot - pTop;
-        var lip = Math.min(26, Math.max(8, pH * 0.14));
+        var lip = Math.min(34, Math.max(16, pH * 0.18));
         var pTopTex = pTop + lip;
         var pH2 = pBot - pTopTex;
         ctx.save();
@@ -1336,9 +1350,9 @@ function drawFloor(){
         /* 坑口那条暗边：像洞口上沿的阴影，贴图从它下面才开始 */
         /* 这条边用土色而不是黑色：黑色会显出一条生硬的暗边，土色是往下压一层土 */
         var lg = ctx.createLinearGradient(0, pTop, 0, pTopTex);
-        lg.addColorStop(0, "rgba(124,80,54,.95)");
-        lg.addColorStop(0.55, "rgba(126,84,56,.70)");
-        lg.addColorStop(1, "rgba(126,84,56,.22)");
+        lg.addColorStop(0, "rgba(169,86,47,.65)");
+        lg.addColorStop(0.55, "rgba(169,86,47,.42)");
+        lg.addColorStop(1, "rgba(169,86,47,.12)");
         ctx.fillStyle = lg;
         ctx.fillRect(qx0, pTop, qx1 - qx0, lip);
         var warmSrc = Math.round(ugImg.height * 0.06);   /* 图里上面约 6% 是暖色土层 */
@@ -1379,10 +1393,6 @@ function drawFloor(){
     ctx.moveTo(x0, yA); ctx.lineTo(x1, s.y); ctx.lineTo(x1, s.y + 9); ctx.lineTo(x0, yA + 9);
     ctx.closePath(); ctx.fill();
     if (!s.slope){
-      ctx.fillStyle = "rgba(0,0,0,.16)";
-      for (var xx = Math.floor(x0 / 34) * 34; xx < x1; xx += 34){
-        ctx.fillRect(xx, s.y + 12, 3, H - s.y - 12);
-      }
       ctx.fillStyle = "rgba(255,255,255,.14)";
       ctx.fillRect(x0, s.y + 9, x1 - x0, 2);
       ctx.fillStyle = "#7d3d22";
@@ -1438,7 +1448,8 @@ function drawCeil(){
        有 img/ceiling.png 就平铺贴图，没有就用一层低调的深灰兜底——
        先别画花纹，等你给贴图，这样换图的时候不用再改结构。 */
     /* 顶必须延伸到画面上沿之外，否则岩体会变成一块悬空的板 */
-    var topY = -camY - 240;
+    /* 固定在世界坐标，避免镜头上下移动时改变贴图缩放与平铺相位 */
+    var topY = cr.y - 720;
     /* 岩体下沿正好落在 cr.y 上：cr.y 就是撞死的判定面（碰撞盒 cr.y..cr.y+16），
        画到哪里就死在哪，不能再像画刺那会儿留出 14px 的缝，不然是撞空气 */
     var bodyH = cr.y - topY;
@@ -1480,7 +1491,7 @@ function drawCeil(){
       var step = 46;
       for (var rx = x1 + taper; rx > x0 - taper; rx -= step){
         var e = Math.min(1, Math.min(rx - (x0 - taper), (x1 + taper) - rx) / taper);
-        var ph = (rx * 0.13 + i * 1.7);
+        var ph = ((rx + camX) * 0.13 + i * 1.7);
         var droop = 8 + Math.sin(ph) * 6 + Math.sin(ph * 2.3) * 3;
         var base = cr.y - 16 - (1 - e) * 70;
         ctx.lineTo(rx - step * 0.5, base + droop);
@@ -1492,7 +1503,7 @@ function drawCeil(){
       /* 沿下沿点几块苔痕/星光，让它有质感 */
       ctx.fillStyle = "rgba(150,170,230,.20)";
       for (var gx2 = x0; gx2 < x1; gx2 += 62){
-        var gy2 = cr.y - 18 + Math.sin(gx2 * 0.11 + i) * 5;
+        var gy2 = cr.y - 18 + Math.sin((gx2 + camX) * 0.11 + i) * 5;
         ctx.beginPath();
         ctx.ellipse(gx2, gy2, 15, 3.4, 0, 0, 7);
         ctx.fill();
@@ -1733,7 +1744,7 @@ function drawItems(){
     if (it.type === "life"){
       var by = it.y + Math.sin(tAll * 2.2 + i) * 2;
       if (hasLifeImg && lifeImg.width){
-        var lw2 = 34, lh2 = lw2 * lifeImg.height / lifeImg.width;
+        var lw2 = 40, lh2 = lw2 * lifeImg.height / lifeImg.width;
         ctx.drawImage(lifeImg, x + 13 - lw2 / 2, by + 4 - lh2 / 2, lw2, lh2);
         continue;
       }
@@ -1762,7 +1773,7 @@ function drawItems(){
         glg.addColorStop(1, "rgba(150,205,255,0)");
         ctx.fillStyle = glg;
         ctx.beginPath(); ctx.arc(gcx, gcy, 24, 0, 7); ctx.fill();
-        var sww2 = 34, shh2 = sww2 * shieldImg.height / shieldImg.width;
+        var sww2 = 40, shh2 = sww2 * shieldImg.height / shieldImg.width;
         ctx.drawImage(shieldImg, gcx - sww2 / 2, gcy - shh2 / 2, sww2, shh2);
         continue;
       }
@@ -2149,7 +2160,7 @@ function drawWorldHint(){
   ctx.fillStyle = "#ffeacb";
   ctx.font = "bold 15px -apple-system,'PingFang SC',sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText("← → 走    ↑ 跳 ×2", hx, hy + 1);
+  ctx.fillText("← → 走  ↑ 跳×2  ↓ 下落", hx, hy + 1);
   ctx.restore();
 }
 
