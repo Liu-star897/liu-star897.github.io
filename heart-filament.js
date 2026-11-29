@@ -9,7 +9,7 @@ window.DSHHeartParticle = function (opts) {
   var reduced = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   var W = 0, H = 0, CX = 0, CY = 0, SCALE = 1, DPR = 1;
-  var COUNT = Math.max(300, Math.min(9000, Math.round(Number(opts.n) || 5200)));
+  var COUNT = Math.max(300, Math.min(9000, Math.round(Number(opts.n) || 3800)));
   var SWAY = opts.sway === undefined ? 0.42 : Number(opts.sway);
   var TILT = opts.tilt === undefined ? 0.15 : Number(opts.tilt);
   var INTRO = opts.intro === undefined ? 2200 : Number(opts.intro);
@@ -51,26 +51,27 @@ window.DSHHeartParticle = function (opts) {
     for (var i = 0; i < COUNT; i++) {
       var t = rnd(0, Math.PI * 2);
       var o = outline(t);
-      var s = 1 - Math.pow(Math.random(), 1.7) * 0.16 + rnd(-0.012, 0.012);
+      var s = 1 - Math.pow(Math.random(), 1.8) * 0.14 + rnd(-0.01, 0.01);
       var z = (Math.random() < 0.5 ? -1 : 1) * TUBE * Math.pow(Math.random(), 0.7);
       var nl = Math.sqrt(o.x * o.x + o.y * o.y) || 1;
       var nx = o.x / nl, ny = o.y / nl;
       var tx = -ny, ty = nx;
-      var mix = rnd(0.30, 0.85), twt = rnd(-0.9, 0.9);
+      var ang = rnd(-1.35, 1.35);          /* 方向散开：切向到径向都可能 */
+      var mix = Math.cos(ang), twt = Math.sin(ang);
       var dx = nx * mix + tx * twt, dy = ny * mix + ty * twt;
       var dl = Math.sqrt(dx * dx + dy * dy) || 1;
       var lg = Math.random();
-      var len = lg < 0.12 ? rnd(0.16, 0.30) : lg < 0.45 ? rnd(0.07, 0.16) : rnd(0.02, 0.07);
+      var len = lg < 0.14 ? rnd(0.30, 0.46) : lg < 0.52 ? rnd(0.16, 0.30) : rnd(0.07, 0.17);
       if (o.y < -0.78) len *= 0.5;
       pts.push({
         x: o.x * s, y: o.y * s, z: z,
         dx: dx / dl, dy: dy / dl, dz: rnd(-0.35, 0.35),
         len: len,
-        wid: rnd(1.1, 3.9) * WMUL,           /* 流星粗细（?w= 可放大） */
+        wid: rnd(2.2, 8.5) * WMUL,           /* 流星粗细（?w= 可放大） */
         hue: rnd(288, 336),
-        light: rnd(56, 84),
-        a: rnd(0.26, 0.80),
-        dashed: Math.random() < 0.22,
+        light: Math.random() < 0.45 ? rnd(58, 74) : rnd(76, 93),
+        a: Math.random() < 0.18 ? rnd(0.26, 0.44) : rnd(0.06, 0.22),
+        dashed: Math.random() < 0.15,
         sp: rnd(0.7, 1.9),
         ph: rnd(0, Math.PI * 2),
         delay: rnd(0, 700),
@@ -105,10 +106,10 @@ window.DSHHeartParticle = function (opts) {
     eAll = 1 - Math.pow(1 - eAll, 3);
     var eBack = Math.max(0, (eAll - 0.8) / 0.2);
 
-    var R0 = SCALE * 1.55;
+    var R0 = SCALE * 1.35;
     var g0 = ctx.createRadialGradient(CX, CY, 0, CX, CY, R0);
-    g0.addColorStop(0, 'rgba(8,3,18,' + (0.5 * eBack).toFixed(3) + ')');
-    g0.addColorStop(0.6, 'rgba(8,3,18,' + (0.26 * eBack).toFixed(3) + ')');
+    g0.addColorStop(0, 'rgba(6,2,14,' + (0.78 * eBack).toFixed(3) + ')');
+    g0.addColorStop(0.6, 'rgba(6,2,14,' + (0.42 * eBack).toFixed(3) + ')');
     g0.addColorStop(1, 'rgba(8,3,18,0)');
     ctx.fillStyle = g0;
     ctx.beginPath(); ctx.arc(CX, CY, R0, 0, 6.2832); ctx.fill();
@@ -123,8 +124,8 @@ window.DSHHeartParticle = function (opts) {
     ctx.lineCap = 'round';
 
     var gp = ctx.createRadialGradient(CX, CY, 0, CX, CY, SCALE * 0.9);
-    gp.addColorStop(0, 'rgba(255,120,205,' + (0.09 * eBack).toFixed(3) + ')');
-    gp.addColorStop(0.5, 'rgba(200,80,190,' + (0.045 * eBack).toFixed(3) + ')');
+    gp.addColorStop(0, 'rgba(255,120,205,' + (0.03 * eBack).toFixed(3) + ')');
+    gp.addColorStop(0.5, 'rgba(200,80,190,' + (0.015 * eBack).toFixed(3) + ')');
     gp.addColorStop(1, 'rgba(150,50,160,0)');
     ctx.fillStyle = gp;
     ctx.beginPath(); ctx.arc(CX, CY, SCALE * 0.9, 0, 6.2832); ctx.fill();
@@ -196,9 +197,9 @@ window.DSHHeartParticle = function (opts) {
           sx - nxp * hw, sy - nyp * hw
         );
       }
-      if (depth > 0.3) {
+      if (depth > 0.7) {
         var dr = dots[hi][ai];
-        dr.push(sx, sy, wpx * 0.62);
+        dr.push(sx, sy, wpx * 0.42);
       }
     }
 
@@ -206,11 +207,11 @@ window.DSHHeartParticle = function (opts) {
     for (var hh = 0; hh < HUES; hh++) {
       var hueNow = Math.round(288 + hh * 6 + 3);
       for (var aa = 0; aa < ALPH; aa++) {
-        var aNow = ((aa + 0.6) / ALPH * 0.62).toFixed(3);
+        var aNow = ((aa + 0.6) / ALPH * 0.40).toFixed(3);
         for (var ww = 0; ww < WIDS; ww++) {
           var seg = quads[hh][aa][ww];
           if (!seg.length) continue;
-          ctx.fillStyle = 'hsla(' + hueNow + ',100%,72%,' + aNow + ')';
+          ctx.fillStyle = 'hsla(' + hueNow + ',86%,68%,' + aNow + ')';
           ctx.beginPath();
           for (var s2 = 0; s2 < seg.length; s2 += 8) {
             ctx.moveTo(seg[s2], seg[s2 + 1]);
@@ -225,7 +226,7 @@ window.DSHHeartParticle = function (opts) {
         if (dseg.length) {
           ctx.setLineDash([2.4, 3.4]);
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = 'hsla(' + hueNow + ',100%,76%,' + (Number(aNow) * 0.9).toFixed(3) + ')';
+          ctx.strokeStyle = 'hsla(' + hueNow + ',86%,72%,' + (Number(aNow) * 0.85).toFixed(3) + ')';
           ctx.beginPath();
           for (var s4 = 0; s4 < dseg.length; s4 += 4) {
             ctx.moveTo(dseg[s4], dseg[s4 + 1]);
@@ -236,7 +237,7 @@ window.DSHHeartParticle = function (opts) {
         }
         var dp = dots[hh][aa];
         if (dp.length) {
-          ctx.fillStyle = 'hsla(' + hueNow + ',100%,93%,' + ((aa + 0.6) / ALPH * 0.85).toFixed(3) + ')';
+          ctx.fillStyle = 'hsla(' + hueNow + ',90%,88%,' + ((aa + 0.6) / ALPH * 0.22).toFixed(3) + ')';
           ctx.beginPath();
           for (var s3 = 0; s3 < dp.length; s3 += 3) {
             var rad = Math.max(0.5, dp[s3 + 2] * 0.8);
