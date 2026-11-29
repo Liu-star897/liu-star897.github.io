@@ -129,6 +129,12 @@
     50%{ opacity:.9 }
   }
 
+  /* 五枚攒满后升起来的心 */
+  #heartLayer{position:absolute;inset:0;z-index:4;pointer-events:none;
+        opacity:0;transition:opacity 1.1s ease}
+  #heartLayer.on{opacity:1}
+  #heartCv{display:block;width:100%;height:100%}
+
   #dots{display:flex;gap:5px}
   .dot{width:5px;height:5px;border-radius:50%;background:rgba(230,211,172,.26);
        transition:background .4s,box-shadow .4s,transform .3s}
@@ -140,6 +146,7 @@
   <img src="img/wish.jpg" alt="许愿池">
   <div id="fx"></div>
   <div id="stage"></div>
+  <div id="heartLayer"><canvas id="heartCv"></canvas></div>
 </div></div>
 
 <div id="head">
@@ -150,6 +157,7 @@
 <a id="back" href="home.html">← 回夜市</a>
 <div id="tip"><span id="tiptext">点 一 下 水 面</span><span id="dots"></span></div>
 
+<script src="heart.js"></script>
 <script>
 (function(){
   var box = document.getElementById("box");
@@ -385,6 +393,27 @@
     }
 
     chimeSound();
+    showHeart();
+  }
+
+  /* 五枚攒满 → 心形升起来，停留一会儿再散掉 */
+  var heartInst = null, heartTimer = null;
+  function showHeart(){
+    var layer = document.getElementById("heartLayer");
+    var cvs = document.getElementById("heartCv");
+    if (!layer || !cvs || !window.DSHHeart) return;
+    layer.classList.add("on");
+    if (!heartInst){
+      heartInst = window.DSHHeart({ canvas: cvs, spin: 0.34, sway: 0.30, tilt: -0.18, n: 760 });
+    }
+    if (heartTimer) clearTimeout(heartTimer);
+    heartTimer = setTimeout(function(){
+      layer.classList.remove("on");
+      setTimeout(function(){
+        if (heartInst) heartInst.stop();
+        heartInst = null;
+      }, 1200);
+    }, 6800);
   }
 
   function updateTip(){
