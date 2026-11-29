@@ -157,8 +157,29 @@ playerImg.src = "img/player.png";
    （宽度会被横向平铺，高度按 40px 算） */
 var ceilImg = new Image();
 var hasCeilImg = false;
-ceilImg.onload = function(){ hasCeilImg = true; };
-ceilImg.src = "img/ceiling.png?v=1";
+var ceilProf = null;   /* 每一列"石头画到哪儿"的剖面，碰撞跟着它走，就不会撞空气 */
+ceilImg.onload = function(){
+  hasCeilImg = true;
+  try {
+    var N = 512;
+    var off = document.createElement("canvas");
+    off.width = N; off.height = ceilImg.height;
+    var oc = off.getContext("2d");
+    oc.drawImage(ceilImg, 0, 0, N, ceilImg.height);
+    var data = oc.getImageData(0, 0, N, ceilImg.height).data;
+    var prof = new Float32Array(N);
+    for (var px = 0; px < N; px++){
+      var last = ceilImg.height;   /* 没有石头就当作贴着底边 */
+      for (var py = ceilImg.height - 1; py >= 0; py--){
+        var o = (py * N + px) * 4;
+        if (data[o + 3] > 40 && Math.max(data[o], data[o + 1], data[o + 2]) > 12){ last = py; break; }
+      }
+      prof[px] = last / ceilImg.height;
+    }
+    ceilProf = prof;
+  } catch (err) { ceilProf = null; }
+};
+ceilImg.src = "img/ceiling.png?v=2";
 
 /* 道具贴图：img/item-life.png / img/item-shield.png 放进去就替换掉代码画的那版 */
 var lifeImg = new Image();
@@ -791,6 +812,22 @@ function overlap(ax, ay, aw, ah, bx, by, bw, bh){
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 function platRect(p, t){ return { x: p.x + Math.sin(t * p.sp + p.ph) * p.span, y: p.y, w: p.w, h: 16 }; }
+
+/* 天花板在某个世界 x 处的石头下沿（= 撞死的高度）。
+   有贴图时按贴图的轮廓剖面算，没有就退回到 cr.y 那条直线。 */
+function ceilTopAt(cr, wx){
+  if (!(hasCeilImg && ceilImg.width && ceilProf)) return cr.y;
+  var dw = 1400, dh = dw * ceilImg.height / ceilImg.width;
+  var bodyH = 720;
+  if (bodyH < dh) { dw = dw * bodyH / dh; dh = bodyH; }
+  var startX = Math.floor((cr.x0 - 90) / dw) * dw;
+  var k = (wx - startX) / dw;
+  k = k - Math.floor(k);
+  var idx = Math.floor(k * ceilProf.length) % ceilProf.length;
+  if (idx < 0) idx += ceilProf.length;
+  var artTop = cr.y - dh * 0.833;
+  return artTop + ceilProf[idx] * dh;
+}
 function gearPos(g, t){ return { x: g.x + Math.sin(t * g.sp + g.ph) * g.span, y: g.y, r: g.r }; }
 /* 空中横扫的齿轮：在 x0..x1 之间来回，位置由时间算出来，画和判定共用 */
 function airPos(a, t){
@@ -991,8 +1028,14 @@ function update(dt){
   for (var ce = 0; ce < W2.ceil.length; ce++){
     var cr = W2.ceil[ce];
     if (cr.x1 < camX - 120 || cr.x0 > camX + W + 120) continue;
-    if (invT <= 0 && overlap(player.x + 4, player.y + 2, player.w - 8, player.h - 4,
-                cr.x0, cr.y, cr.x1 - cr.x0, 16)) return die();
+    /* 判定跟着石头实际轮廓走：按玩家横向占的几列取剖面最低点，
+       画到哪儿就死到哪儿，不会出现"空气墙"也不会踩空进石头里 */
+    if (invT > 0 || !(hasCeilImg && ceilImg.width)) {
+      if (invT > 0) continue;
+    }
+    var cTopNow = ceilTopAt(cr, player.x + 4 + (player.w - 8) * 0.5);
+    if (overlap(player.x + 4, player.y + 2, player.w - 8, player.h - 4,
+                cr.x0, cTopNow, cr.x1 - cr.x0, 16)) return die();
   }
 
   /* 空中陷阱：半空来回扫的齿轮 */
@@ -1343,7 +1386,8 @@ function drawFloor(){
               最后一块会伸出缺口右边，不裁就会糊到旁边那段地面上（下坡那侧尤其明显）。
            ② 整张贴图继续下沉，坑口不再叠加暗边。 */
         var pH = pBot - pTop;
-        var lip = Math.min(50, Math.max(28, pH * 0.24));
+        /* 坑口留白（lip）：整张剖面再往下让开一截，看起来像"地面到这里断了、土在下面" */
+        var lip = Math.min(78, Math.max(46, pH * 0.34));
         var pTopTex = pTop + lip;
         var pH2 = pBot - pTopTex;
         ctx.save();
@@ -1449,23 +1493,28 @@ function drawCeil(){
        画到哪里就死在哪，不能再像画刺那会儿留出 14px 的缝，不然是撞空气 */
     var bodyH = cr.y - topY;
     if (hasCeilImg && ceilImg.width){
-      /* 贴图纵向适配身体高度、横向拉长，再按【世界坐标】平铺。
-         不能按屏幕坐标铺——那样贴图会跟着镜头一起滑，像贴在玻璃上。 */
-      var cs = bodyH / ceilImg.height;
-      var dw = ceilImg.width * cs;
+      /* 贴图按"原图尺寸"铺，不再拉大：以前把 2188×486 的图硬拉成 720 高，
+         石头被放得又大又厚，跟给的素材完全不是一个观感。
+         现在一个 tile 固定 1100 世界像素宽，高按原图比例（≈244），
+         下沿对齐 cr.y —— cr.y 就是撞死的判定面，石头画到哪里就死在哪。 */
+      var dw = 1400;
+      var dh = dw * ceilImg.height / ceilImg.width;
+      if (bodyH < dh) { dw = dw * bodyH / dh; dh = bodyH; }
       var startX = Math.floor((cr.x0 - 90) / dw) * dw;
+      /* 竖向对齐：整张图往下挪，让石头下沿（原图约 83% 高度处）落在 cr.y 上，
+         这样石头的"平均下沿"正好是撞死的判定面；个别石包会略高或略低，
+         碰撞用同一份剖面算，所以画到哪儿就死到哪儿 */
+      var artBottom = 0.833;
       ctx.save();
       ctx.beginPath();
-      /* 左右两端各收一段斜坡：贴图是方的一张，直接截断会变成一块竖着切开的板 */
-      var tp = 90;
-      ctx.moveTo(x0 - tp, topY);
-      ctx.lineTo(x1 + tp, topY);
-      ctx.lineTo(x1, cr.y);
-      ctx.lineTo(x0, cr.y);
-      ctx.closePath();
+      /* 只按矩形裁：贴图自己下沿就是参差的山石边，画面里看着才算"头顶压着岩层"。
+         以前这里收了个梯形，把参差的边切成一条直线，反而像一块被刀切平的板。 */
+      var tp = 420;
+      ctx.rect(x0 - tp, topY, (x1 - x0) + tp * 2, bodyH + 260);
       ctx.clip();
+      var airTop = cr.y - dh * artBottom;
       for (var tx2 = startX; tx2 < cr.x1 + tp; tx2 += dw){
-        ctx.drawImage(ceilImg, tx2 - camX, topY, dw, bodyH);
+        ctx.drawImage(ceilImg, tx2 - camX, airTop, dw, dh);
       }
       ctx.restore();
     } else {
@@ -1511,12 +1560,15 @@ function drawCeil(){
       ctx.fillStyle = "rgba(16,10,28,.62)";
       ctx.fillRect(x0, cr.y - 12, x1 - x0, 5);
     }
-    /* 梁底阴影 */
-    var shG = ctx.createLinearGradient(0, cr.y, 0, cr.y + 32);
-    shG.addColorStop(0, "rgba(20,24,34,.3)");
-    shG.addColorStop(1, "rgba(20,24,34,0)");
-    ctx.fillStyle = shG;
-    ctx.fillRect(x0, cr.y, x1 - x0, 32);
+    /* 梁底阴影：只给代码画的那套兜底用。
+       有贴图时它会在 cr.y 拉一条横贯全屏的暗带，和贴图自己的下沿一错位就成了一道硬线 */
+    if (!(hasCeilImg && ceilImg.width)){
+      var shG = ctx.createLinearGradient(0, cr.y, 0, cr.y + 32);
+      shG.addColorStop(0, "rgba(20,24,34,.3)");
+      shG.addColorStop(1, "rgba(20,24,34,0)");
+      ctx.fillStyle = shG;
+      ctx.fillRect(x0, cr.y, x1 - x0, 32);
+    }
 
   }
 }
