@@ -47,16 +47,16 @@ window.DSHHeartParticle = function (opts) {
         s = 1 + rnd(-0.13, 0.07);
         z = (Math.random() < 0.5 ? -1 : 1) * TUBE * rnd(0.35, 1);
         rad = rnd(0.5, 1.15);
-        a = rnd(0.26, 0.62);
-        light = rnd(62, 84);
+        a = rnd(0.32, 0.68);
+        light = rnd(66, 86);
         hue = rnd(303, 340);
         flare = Math.random() < 0.1 ? rnd(0.3, 0.9) : 0;
       } else {                         /* 内部：流动的细尘 */
         s = Math.sqrt(Math.random()) * 0.92;
         z = (Math.random() < 0.5 ? -1 : 1) * TUBE * Math.sqrt(Math.max(0.05, 1 - s * s)) * rnd(0.2, 1);
         rad = rnd(0.42, 0.95);
-        a = rnd(0.22, 0.6);
-        light = rnd(60, 82);
+        a = rnd(0.32, 0.72);
+        light = rnd(66, 86);
         hue = rnd(300, 338);
         flare = 0;
       }
@@ -107,8 +107,8 @@ window.DSHHeartParticle = function (opts) {
     var eBack = Math.max(0, (eAll - 0.78) / 0.22);   /* 暗场晚一点才出现，避免开场一个黑影 */
     var R0 = SCALE * 1.5;
     var g0 = ctx.createRadialGradient(CX, CY, 0, CX, CY, R0);
-    g0.addColorStop(0, 'rgba(7,3,16,' + (0.70 * eBack).toFixed(3) + ')');
-    g0.addColorStop(0.62, 'rgba(7,3,16,' + (0.38 * eBack).toFixed(3) + ')');
+    g0.addColorStop(0, 'rgba(9,4,20,' + (0.52 * eBack).toFixed(3) + ')');
+    g0.addColorStop(0.62, 'rgba(9,4,20,' + (0.28 * eBack).toFixed(3) + ')');
     g0.addColorStop(1, 'rgba(7,3,16,0)');
     ctx.fillStyle = g0;
     ctx.beginPath(); ctx.arc(CX, CY, R0, 0, 6.2832); ctx.fill();
