@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>心</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#03040a;overflow:hidden}
+  #cv{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script src="heart.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  window.DSHHeart({
+    canvas: document.getElementById("cv"),
+    spin: q.get("spin") === null ? 0.40 : Number(q.get("spin")),
+    sway: q.get("sway") === null ? 0.30 : Number(q.get("sway")),
+    tilt: q.get("tilt") === null ? -0.18 : Number(q.get("tilt")),
+    n: q.get("n") === null ? 900 : Number(q.get("n"))
+  });
+</script>
+</body>
+</html>
