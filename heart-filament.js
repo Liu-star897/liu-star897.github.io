@@ -1,7 +1,8 @@
-/* 粒子爱心 · 流星丝（复刻「粒子汇聚爱心」里那种粗一点的流星拖尾）
+/* 粒子爱心 · 彩色流星（复刻「粒子汇聚爱心」：粉色系五颜六色的流星爆开成心）
    纯 Canvas 2D，不依赖任何库。
-   每颗粒子是一颗流星：亮的头 + 逐渐收窄的尾，还有一小部分尾巴是点线。
-   所有流星按色相/透明度/粗细分桶批量填充，几千颗也能跑满帧。 */
+   每颗粒子是一条流星：亮的头 + 收窄的尾，颜色在 粉 / 玫红 / 紫罗兰 / 蓝紫 之间随机，
+   亮度又分「淡」和「深」两档，混起来才有图里那种五颜六色的层次。
+   所有流星按 色相×透明度×粗细×明度 分桶批量填充，几千颗也跑满帧。 */
 window.DSHHeartParticle = function (opts) {
   opts = opts || {};
   var cv = opts.canvas || document.getElementById('cv');
@@ -17,20 +18,23 @@ window.DSHHeartParticle = function (opts) {
   var WMUL = (function () { var m = /[?&]w=([0-9.]+)/.exec(location.search || ''); var v = m ? parseFloat(m[1]) : 1; return v > 0 && v < 5 ? v : 1; })();
   var PERS = 3.4, TUBE = 0.26;
 
-  var HUES = 8, ALPH = 6, WIDS = 5;
+  var HUE0 = 205, HSTEP = 12, HUES = 13;  /* 205° … 361°：冷蓝 → 品红 → 粉 */
+  var ALPH = 6, WIDS = 5, TONES = 2;
+
   var quads = [], dashBufs = [], dots = [];
   for (var h0 = 0; h0 < HUES; h0++) {
     quads.push([]); dashBufs.push([]); dots.push([]);
     for (var a0 = 0; a0 < ALPH; a0++) {
-      quads[h0].push([]); dashBufs[h0].push([]); dots[h0].push([]);
-      for (var w0 = 0; w0 < WIDS; w0++) quads[h0][a0].push([]);
+      var qr = [], dr = [], db = [];
+      for (var w0 = 0; w0 < WIDS; w0++) { var tarr = []; for (var t0 = 0; t0 < TONES; t0++) tarr.push([]); qr.push(tarr); }
+      for (var t1 = 0; t1 < TONES; t1++) { dr.push([]); db.push([]); }
+      quads[h0].push(qr); dashBufs[h0].push(dr); dots[h0].push(db);
     }
   }
   function clearBufs() {
     for (var h = 0; h < HUES; h++) for (var a = 0; a < ALPH; a++) {
-      for (var w = 0; w < WIDS; w++) quads[h][a][w].length = 0;
-      dashBufs[h][a].length = 0;
-      dots[h][a].length = 0;
+      for (var w = 0; w < WIDS; w++) for (var t = 0; t < TONES; t++) quads[h][a][w][t].length = 0;
+      for (var t2 = 0; t2 < TONES; t2++) { dashBufs[h][a][t2].length = 0; dots[h][a][t2].length = 0; }
     }
   }
 
@@ -46,6 +50,14 @@ window.DSHHeartParticle = function (opts) {
     };
   }
 
+  function pickHue() {
+    var r = Math.random();
+    if (r < 0.46) return rnd(314, 346);   /* 粉 / 玫红 */
+    if (r < 0.70) return rnd(288, 314);   /* 品红 / 紫罗兰 */
+    if (r < 0.90) return rnd(252, 288);   /* 紫 / 蓝紫 */
+    return rnd(205, 252);                 /* 偶尔一点冷蓝 */
+  }
+
   function build() {
     pts = [];
     for (var i = 0; i < COUNT; i++) {
@@ -56,7 +68,7 @@ window.DSHHeartParticle = function (opts) {
       var nl = Math.sqrt(o.x * o.x + o.y * o.y) || 1;
       var nx = o.x / nl, ny = o.y / nl;
       var tx = -ny, ty = nx;
-      var ang = rnd(-1.35, 1.35);          /* 方向散开：切向到径向都可能 */
+      var ang = rnd(-1.35, 1.35);
       var mix = Math.cos(ang), twt = Math.sin(ang);
       var dx = nx * mix + tx * twt, dy = ny * mix + ty * twt;
       var dl = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -67,9 +79,9 @@ window.DSHHeartParticle = function (opts) {
         x: o.x * s, y: o.y * s, z: z,
         dx: dx / dl, dy: dy / dl, dz: rnd(-0.35, 0.35),
         len: len,
-        wid: rnd(2.2, 8.5) * WMUL,           /* 流星粗细（?w= 可放大） */
-        hue: rnd(288, 336),
-        light: Math.random() < 0.45 ? rnd(58, 74) : rnd(76, 93),
+        wid: rnd(2.2, 8.5) * WMUL,
+        hue: pickHue(),
+        tone: Math.random() < 0.45 ? 0 : 1,     /* 0 = 淡而亮，1 = 深而实 */
         a: Math.random() < 0.18 ? rnd(0.26, 0.44) : rnd(0.06, 0.22),
         dashed: Math.random() < 0.15,
         sp: rnd(0.7, 1.9),
@@ -110,7 +122,7 @@ window.DSHHeartParticle = function (opts) {
     var g0 = ctx.createRadialGradient(CX, CY, 0, CX, CY, R0);
     g0.addColorStop(0, 'rgba(6,2,14,' + (0.78 * eBack).toFixed(3) + ')');
     g0.addColorStop(0.6, 'rgba(6,2,14,' + (0.42 * eBack).toFixed(3) + ')');
-    g0.addColorStop(1, 'rgba(8,3,18,0)');
+    g0.addColorStop(1, 'rgba(6,2,14,0)');
     ctx.fillStyle = g0;
     ctx.beginPath(); ctx.arc(CX, CY, R0, 0, 6.2832); ctx.fill();
 
@@ -176,75 +188,76 @@ window.DSHHeartParticle = function (opts) {
 
       var L = p.len * SCALE * 1.5 * f * (0.85 + 0.4 * tw) * (0.35 + 0.65 * e);
       var ex = dx1 * L, ey = -dy1 * L;
-      var hi = Math.min(HUES - 1, Math.max(0, Math.floor((p.hue - 288) / 6)));
+      var hi = Math.min(HUES - 1, Math.max(0, Math.floor((p.hue - HUE0) / HSTEP)));
       var ai = Math.min(ALPH - 1, Math.floor(alpha * ALPH));
       var wpx = p.wid * f * (0.8 + 0.5 * depth);
-      var wi = wpx < 1.1 ? 0 : wpx < 1.6 ? 1 : wpx < 2.3 ? 2 : wpx < 3.2 ? 3 : 4;
+      var wi = wpx < 2.4 ? 0 : wpx < 3.6 ? 1 : wpx < 5 ? 2 : wpx < 6.8 ? 3 : 4;
 
       if (p.dashed) {
-        var darr = dashBufs[hi][ai];
-        darr.push(sx, sy, sx + ex, sy + ey);
+        dashBufs[hi][ai][p.tone].push(sx, sy, sx + ex, sy + ey);
       } else {
         var tl = Math.sqrt(ex * ex + ey * ey) || 1;
         var nxp = -ey / tl, nyp = ex / tl;
         var hw = wpx * 0.5;
-        var q = quads[hi][ai][wi];
-        /* 四边形：头宽 → 尾尖 */
-        q.push(
+        quads[hi][ai][wi][p.tone].push(
           sx + nxp * hw, sy + nyp * hw,
           sx + ex + nxp * hw * 0.12, sy + ey + nyp * hw * 0.12,
           sx + ex - nxp * hw * 0.12, sy + ey - nyp * hw * 0.12,
           sx - nxp * hw, sy - nyp * hw
         );
       }
-      if (depth > 0.7) {
-        var dr = dots[hi][ai];
-        dr.push(sx, sy, wpx * 0.42);
-      }
+      if (depth > 0.7) dots[hi][ai][p.tone].push(sx, sy, wpx * 0.42);
     }
 
-    var WID = [0.9, 1.35, 1.9, 2.7, 3.6];
+    var WID = [2.4, 3.6, 5.0, 6.6, 8.6];
+    var TONE = [
+      { s: 95, l: 80, d: 1.0 },   /* 淡：亮但还带得住颜色 */
+      { s: 88, l: 58, d: 1.0 }    /* 深：实一点的紫红 / 蓝紫 */
+    ];
     for (var hh = 0; hh < HUES; hh++) {
-      var hueNow = Math.round(288 + hh * 6 + 3);
+      var hueNow = Math.round(HUE0 + hh * HSTEP + HSTEP / 2);
       for (var aa = 0; aa < ALPH; aa++) {
-        var aNow = ((aa + 0.6) / ALPH * 0.40).toFixed(3);
-        for (var ww = 0; ww < WIDS; ww++) {
-          var seg = quads[hh][aa][ww];
-          if (!seg.length) continue;
-          ctx.fillStyle = 'hsla(' + hueNow + ',86%,68%,' + aNow + ')';
-          ctx.beginPath();
-          for (var s2 = 0; s2 < seg.length; s2 += 8) {
-            ctx.moveTo(seg[s2], seg[s2 + 1]);
-            ctx.lineTo(seg[s2 + 2], seg[s2 + 3]);
-            ctx.lineTo(seg[s2 + 4], seg[s2 + 5]);
-            ctx.lineTo(seg[s2 + 6], seg[s2 + 7]);
-            ctx.closePath();
+        var aNow = ((aa + 0.6) / ALPH * 0.42).toFixed(3);
+        for (var tt = 0; tt < TONES; tt++) {
+          var T = TONE[tt];
+          for (var ww = 0; ww < WIDS; ww++) {
+            var seg = quads[hh][aa][ww][tt];
+            if (!seg.length) continue;
+            ctx.fillStyle = 'hsla(' + hueNow + ',' + T.s + '%,' + T.l + '%,' + (Number(aNow) * T.d).toFixed(3) + ')';
+            ctx.beginPath();
+            for (var s2 = 0; s2 < seg.length; s2 += 8) {
+              ctx.moveTo(seg[s2], seg[s2 + 1]);
+              ctx.lineTo(seg[s2 + 2], seg[s2 + 3]);
+              ctx.lineTo(seg[s2 + 4], seg[s2 + 5]);
+              ctx.lineTo(seg[s2 + 6], seg[s2 + 7]);
+              ctx.closePath();
+            }
+            ctx.fill();
           }
-          ctx.fill();
-        }
-        var dseg = dashBufs[hh][aa];
-        if (dseg.length) {
-          ctx.setLineDash([2.4, 3.4]);
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = 'hsla(' + hueNow + ',86%,72%,' + (Number(aNow) * 0.85).toFixed(3) + ')';
-          ctx.beginPath();
-          for (var s4 = 0; s4 < dseg.length; s4 += 4) {
-            ctx.moveTo(dseg[s4], dseg[s4 + 1]);
-            ctx.lineTo(dseg[s4 + 2], dseg[s4 + 3]);
+          var dseg = dashBufs[hh][aa][tt];
+          if (dseg.length) {
+            ctx.setLineDash([2.4, 3.4]);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'hsla(' + hueNow + ',' + T.s + '%,' + Math.min(94, T.l + 6) + '%,' + (Number(aNow) * 0.85).toFixed(3) + ')';
+            ctx.beginPath();
+            for (var s4 = 0; s4 < dseg.length; s4 += 4) {
+              ctx.moveTo(dseg[s4], dseg[s4 + 1]);
+              ctx.lineTo(dseg[s4 + 2], dseg[s4 + 3]);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
           }
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        var dp = dots[hh][aa];
-        if (dp.length) {
-          ctx.fillStyle = 'hsla(' + hueNow + ',90%,88%,' + ((aa + 0.6) / ALPH * 0.22).toFixed(3) + ')';
-          ctx.beginPath();
-          for (var s3 = 0; s3 < dp.length; s3 += 3) {
-            var rad = Math.max(0.5, dp[s3 + 2] * 0.8);
-            ctx.moveTo(dp[s3] + rad, dp[s3 + 1]);
-            ctx.arc(dp[s3], dp[s3 + 1], rad, 0, 6.2832);
+          var dp = dots[hh][aa][tt];
+          if (dp.length) {
+            ctx.fillStyle = 'hsla(' + hueNow + ',' + T.s + '%,' + Math.min(96, T.l + 8) + '%,' + ((aa + 0.6) / ALPH * 0.22).toFixed(3) + ')';
+            ctx.beginPath();
+            for (var s3 = 0; s3 < dp.length; s3 += 3) {
+              var rad = Math.max(0.5, dp[s3 + 2] * 0.8);
+              ctx.moveTo(dp[s3] + rad, dp[s3 + 1]);
+              ctx.arc(dp[s3], dp[s3 + 1], rad, 0, 6.2832);
+            }
+            ctx.fill();
           }
-          ctx.fill();
         }
       }
     }
