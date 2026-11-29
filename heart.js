@@ -12,7 +12,7 @@ window.DSHHeart = function(opts){
   var SPIN = q.get("spin") === null ? 0.40 : Number(q.get("spin"));
   var SWAY = q.get("sway") === null ? 0.34 : Number(q.get("sway"));  /* 摆动幅度（弧度） */
   var TILT0 = q.get("tilt") === null ? -0.20 : Number(q.get("tilt"));
-  var DENS = q.get("n") === null ? 900 : Number(q.get("n"));   /* 轮廓采样点 */
+  var DENS = Math.min(900, Math.max(160, Number(q.get("n")) || 600));   /* 轮廓采样点 */
   var ZSCALE = q.get("zs") === null ? 1.0 : Number(q.get("zs"));  /* 厚度放大 */
 
   function fit(){
@@ -140,6 +140,8 @@ window.DSHHeart = function(opts){
       rec.bx = bb2[0]; rec.by = bb2[1];
       rec.seed = pp.seed;
       rec.k = i2;
+      rec.ax = CX + (rec.ax - CX) * pulse; rec.ay = CY + (rec.ay - CY) * pulse;
+      rec.bx = CX + (rec.bx - CX) * pulse; rec.by = CY + (rec.by - CY) * pulse;
     }
     _order.length = 0;
     for (var i3 = 0; i3 < pts.length; i3++) _order.push(_sort[i3]);
@@ -158,6 +160,12 @@ window.DSHHeart = function(opts){
       ctx.lineTo(r.bx, r.by);
       ctx.stroke();
 
+      /* 沿光丝移动的亮点，让光真正流动。 */
+      if (r.seed > 0.86){
+        var flow = (t * 0.42 + r.seed * 7 + r.k * 0.017) % 1;
+        ctx.fillStyle = "rgba(255,240,255," + (0.38 + 0.3 * (1 - far)).toFixed(2) + ")";
+        ctx.beginPath(); ctx.arc(r.ax + (r.bx-r.ax)*flow, r.ay + (r.by-r.ay)*flow, 1.2, 0, 6.2832); ctx.fill();
+      }
       if (r.seed > 0.80){
         ctx.fillStyle = "rgba(255,242,252," + (fade * 1.15).toFixed(3) + ")";
         ctx.beginPath();
@@ -189,16 +197,16 @@ window.DSHHeart = function(opts){
     }
 
     ctx.globalCompositeOperation = "source-over";
-    requestAnimationFrame(draw);
   }
 
   window.addEventListener("resize", fit);
   fit();
-  var running = true;
-  function loop(ts){ if (!running) return; draw(ts); }
-  requestAnimationFrame(loop);
+  var running = true, frame = 0, last = 0;
+  function loop(ts){ if (!running) return; if (!last || ts - last >= 30){ draw(ts); last = ts; } frame = requestAnimationFrame(loop); }
+  frame = requestAnimationFrame(loop);
   return {
-    stop: function(){ running = false; },
-    restart: function(){ if (!running){ running = true; t0 = 0; requestAnimationFrame(loop); } }
+    stop: function(){ running = false; cancelAnimationFrame(frame); },
+    restart: function(){ if (!running){ running = true; last = 0; frame = requestAnimationFrame(loop); } },
+    destroy: function(){ running = false; cancelAnimationFrame(frame); window.removeEventListener("resize", fit); }
   };
 };
