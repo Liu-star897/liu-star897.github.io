@@ -656,7 +656,10 @@ var player = { x: 70, y: FLOOR - 40, w: 28, h: 40, vy: 0, vx: 0, ground: false, 
 var input = { left: false, right: false };
 var dropPlat = null;
 var camX = 0, camY = 0, coinsGot = 0, state = "play", deadT = 0, holdT = 0;
-var lives = CONFIG.startLives, invT = 0, deathX = 0, deathToCp = false;
+var lives = CONFIG.startLives, invT = 0, deathX = 0;
+var deathToCp = false;    /* 回到最近的检查点 */
+var deathToPit = false;   /* 掉坑：回到最近的平地 */
+var reviveAtPitSoon = false;
 var holding = false, hintT = 4, tAll = 0, shake = 0;
 var startX = 70, cpReached = 0, winT = 0, doorOpen = 0;
 var deathsSinceCp = 0;
@@ -696,7 +699,7 @@ function reset(fromCp){
   invT = 0;
   state = "play"; deadT = 0; winT = 0; doorOpen = 0; shake = 0;
   airJumps = 1; combo = 0; fxs.length = 0; comboFx.t = 0;
-  shield = 0; shieldFx = 0; deathToCp = false;
+  shield = 0; shieldFx = 0; deathToCp = false; deathToPit = false; reviveAtPitSoon = false;
   for (var ei = 0; ei < W2.enemies.length; ei++){
     var en0 = W2.enemies[ei];
     en0.dead = false; en0.x = en0.x0; en0.dir = -1;
@@ -864,11 +867,13 @@ function die(fromPit){
     shield = 0; shieldFx = 1;
     SFX.shieldBreak();
     if (fromPit){
-      deathToCp = true;
+      /* 掉坑：盾挡下这一次，落回最近一块平地（不是检查点） */
+      deathToPit = true; deathToCp = false;
       state = "dead"; deadT = 0; shake = 0.8;
+      reviveAtPitSoon = true;
       return;
     }
-    deathToCp = false;
+    deathToCp = false; deathToPit = false;
     invT = 2.2;
     player.vy = -620;
     player.ground = false; player.plat = null;
@@ -882,8 +887,9 @@ function die(fromPit){
   var bonus = false;
   if (deathsSinceCp >= 3){ bonus = true; deathsSinceCp = 0; }
 
-  /* 掉坑一律回检查点；命扣光了也回检查点 */
-  deathToCp = (fromPit || lives <= 0);
+  /* 掉坑：落回最近一块平地（不消耗检查点）；命扣光了才回检查点 */
+  deathToPit = fromPit;
+  deathToCp = (!fromPit && lives <= 0);
   if (lives <= 0) lives = CONFIG.startLives;
   if (bonus){ lives++; SFX.life(); }
 
@@ -895,8 +901,12 @@ function die(fromPit){
 /* 死亡动画放完之后的复活：所有地方都走这一个出口 */
 function reviveAfterDeath(){
   if (lives <= 0){ lives = CONFIG.startLives; deathsSinceCp = 0; }
-  reviveAt(deathToCp ? respawnX(startX) : respawnX(deathX));
-  deathToCp = false;
+  var px;
+  if (deathToPit) px = nearestGroundX(deathX);
+  else if (deathToCp) px = respawnX(startX);
+  else px = respawnX(deathX);
+  reviveAt(px);
+  deathToCp = false; deathToPit = false; reviveAtPitSoon = false;
 }
 
 function respawnX(fromX){
@@ -907,6 +917,30 @@ function respawnX(fromX){
     if (px <= CONFIG.clampL) break;
   }
   return startX;
+}
+
+/* 掉进坑/河/云海之后要落到的"最近一块平地"：
+   从落水点往回找最近的一处能站人的实心地面（连左右各一小段都要站得住，别落在坑沿上）。
+   找不到就退回检查点。 */
+function nearestGroundX(fromX){
+  var px = fromX;
+  for (var k = 0; k < 600; k++){
+    var okLeft = groundYAt(px) !== null;
+    var okRight = groundYAt(px + player.w) !== null;
+    var okMid = groundYAt(px + player.w / 2) !== null;
+    if (okLeft && okRight && okMid) return px;
+    px -= 8;
+    if (px <= CONFIG.clampL) break;
+  }
+  /* 往回找不到（比如一开局就掉），再往右找一小段 */
+  px = fromX + player.w;
+  for (var k2 = 0; k2 < 200; k2++){
+    if (groundYAt(px) !== null && groundYAt(px + player.w) !== null &&
+        groundYAt(px + player.w / 2) !== null) return px;
+    px += 8;
+    if (px > W2.end) break;
+  }
+  return respawnX(startX);
 }
 
 function reviveAt(px){
