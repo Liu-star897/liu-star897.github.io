@@ -886,12 +886,11 @@ function die(fromPit){
 
   lives--;
   deathsSinceCp++;
-  var bonus = false;
-  if (deathsSinceCp >= 3){ bonus = true; deathsSinceCp = 0; }
 
   /* 唯一判据：命有没有扣光。
      扣光了 → 回检查点（不管是被怪打死还是掉坑里）；
-     还有命 → 掉坑的落回最近平地，其余原地复活。 */
+     还有命 → 掉坑的落回最近平地，其余原地复活。
+     （"本段死三次补一条命"已经按用户要求去掉：死亡只扣命，不再自动回补。） */
   if (lives <= 0){
     deathToCp = true; deathToPit = false;
     lives = CONFIG.startLives;
@@ -899,7 +898,6 @@ function die(fromPit){
     deathToCp = false;
     deathToPit = fromPit;
   }
-  if (bonus){ lives++; SFX.life(); }
 
   state = "dead"; deadT = 0; shake = 1;
   SFX.die();
@@ -2334,11 +2332,6 @@ function drawHUD(){
     ctx.font = "bold 15px -apple-system,'PingFang SC',sans-serif";
     ctx.fillStyle = "#9fd0ff";
     ctx.fillText("⬡ 护盾", 26 + heartN * 21, 46);
-  }
-  if (deathsSinceCp > 0 && state === "play"){
-    ctx.font = "11px -apple-system,'PingFang SC',sans-serif";
-    ctx.fillStyle = "#ffb4b4";
-    ctx.fillText("本 段 失 命 " + deathsSinceCp + " 次", 26, 72);
   }
 
   var pct = Math.max(0, Math.min(1, player.x / W2.end));
