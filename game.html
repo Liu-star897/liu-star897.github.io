@@ -546,25 +546,45 @@ function genWorld(){
     cn(gx, y - 48 - (m % 4 === 0 ? 30 : 0));
   }
 
-  /* 检查点必须落在实地上 */
+  /* 检查点选在连续平地，给玩家和所有危险物留出安全距离。 */
+  function checkpointSafe(pos){
+    var margin = 60, right = pos + 28;
+    var ground = null;
+    for (var k = 0; k < O.segs.length; k++){
+      var s = O.segs[k];
+      if (!s.slope && pos - margin >= s.x0 && right + margin < s.x1){ ground = s; break; }
+    }
+    if (!ground) return false;
+    function near(a, b){ return pos - margin < b && right + margin > a; }
+    for (var k = 0; k < O.spikes.length; k++){
+      var sp = O.spikes[k]; if (near(sp.x, sp.x + sp.n * 18)) return false;
+    }
+    for (var k = 0; k < O.gears.length; k++){
+      var g = O.gears[k]; if (near(g.x - g.span - g.r, g.x + g.span + g.r)) return false;
+    }
+    for (var k = 0; k < O.airs.length; k++){
+      var a = O.airs[k]; if (near(a.x0 - a.r, a.x1 + a.r)) return false;
+    }
+    for (var k = 0; k < O.enemies.length; k++){
+      var e = O.enemies[k]; if (near(e.x0, e.x1 + e.w)) return false;
+    }
+    for (var k = 0; k < O.seas.length; k++){
+      var sea = O.seas[k]; if (near(sea.x0, sea.x1)) return false;
+    }
+    return true;
+  }
   for (var p2 = 1; p2 <= LEVEL.cpCount; p2++){
     var target = Math.round(LEN * p2 / (LEVEL.cpCount + 1));
-    var hit = null;
-    for (var s2 = 0; s2 < O.segs.length; s2++){
-      var sgm = O.segs[s2];
-      if (target >= sgm.x0 + 90 && target <= sgm.x1 - 90){ hit = sgm; break; }
+    /* 限定在各自分区内，保证检查点严格递增，距离目标最近。 */
+    var lo = Math.floor(LEN * (p2 - 0.5) / (LEVEL.cpCount + 1));
+    var hi = Math.floor(LEN * (p2 + 0.5) / (LEVEL.cpCount + 1));
+    var pos = null;
+    for (var d = 0; d <= hi - lo && pos === null; d++){
+      var left = target - d, right = target + d;
+      if (left >= lo && left <= hi && checkpointSafe(left)) pos = left;
+      else if (right >= lo && right <= hi && checkpointSafe(right)) pos = right;
     }
-    var pos = hit ? target : null;
-    if (pos === null){
-      for (var s3 = 0; s3 < O.segs.length; s3++){
-        if (O.segs[s3].x1 > target){ pos = O.segs[s3].x0 + 140; hit = O.segs[s3]; break; }
-      }
-    }
-    /* 旗杆底要用 x 处的真实地面高度（斜坡上 hit.y 只是段首的值，会悬空） */
-    if (hit){
-      var cpy = segYat(pos);
-      O.cps.push({ x: pos, y: cpy === null ? hit.y : cpy });
-    }
+    if (pos !== null) O.cps.push({ x: pos, y: segYat(pos) });
   }
 
   return O;
@@ -659,7 +679,10 @@ function reset(fromCp){
   input.left = false; input.right = false; holding = false;
   camX = Math.max(0, player.x - W * 0.36);
   camY = 0;
-  if (!fromCp) { coinsGot = 0; cpReached = 0; startX = CONFIG.clampL; lives = CONFIG.startLives; deathsSinceCp = 0; }
+  if (!fromCp) {
+    coinsGot = 0; cpReached = 0; startX = CONFIG.clampL; lives = CONFIG.startLives; deathsSinceCp = 0;
+    for (var ci = 0; ci < W2.coins.length; ci++) W2.coins[ci].got = false;
+  }
   invT = 0;
   state = "play"; deadT = 0; winT = 0; doorOpen = 0; shake = 0;
   airJumps = 1; combo = 0; fxs.length = 0; comboFx.t = 0;
@@ -667,6 +690,7 @@ function reset(fromCp){
   for (var ei = 0; ei < W2.enemies.length; ei++){
     var en0 = W2.enemies[ei];
     en0.dead = false; en0.x = en0.x0; en0.dir = -1;
+    en0.cracked = false; en0.hitT = 0; en0.vy = 0;
     if (en0.kind === "fly"){
       en0.y = en0.flyBase; en0.t = 0;
     } else if (en0.fixedY == null){
@@ -731,6 +755,12 @@ window.addEventListener("keyup", function(e){
   if (!k) return;
   e.preventDefault();
   setKey(k, false);
+});
+
+/* 切换窗口时可能收不到 keyup，避免返回后角色一直行走 */
+window.addEventListener("blur", function(){
+  input.left = false; input.right = false; holding = false;
+  Array.prototype.forEach.call(document.querySelectorAll(".pad.on"), function(el){ el.classList.remove("on"); });
 });
 
 Array.prototype.forEach.call(document.querySelectorAll(".pad"), function(el){
@@ -862,6 +892,8 @@ function update(dt){
   player.vy += CONFIG.gravity * dt;
   player.y += player.vy * dt;
 
+  /* 每帧重新确认脚下的平台，走出边缘后不能继续当作站在平台上 */
+  player.plat = null;
   /* 平台 */
   for (var i = 0; i < W2.plats.length; i++){
     var pr = platRect(W2.plats[i], tAll);
@@ -937,7 +969,7 @@ function update(dt){
     if (sp.x < camX - 120 || sp.x > camX + W + 120) continue;
     var sy = groundYAt(sp.x + 9);
     if (sy === null) sy = FLOOR;
-    if (overlap(player.x + 5, player.y + 7, player.w - 10, player.h - 7,
+    if (invT <= 0 && overlap(player.x + 5, player.y + 7, player.w - 10, player.h - 7,
                 sp.x, sy - 18, 18 * sp.n, 18)) return die();
   }
 
@@ -945,7 +977,7 @@ function update(dt){
   for (var ce = 0; ce < W2.ceil.length; ce++){
     var cr = W2.ceil[ce];
     if (cr.x1 < camX - 120 || cr.x0 > camX + W + 120) continue;
-    if (overlap(player.x + 4, player.y + 2, player.w - 8, player.h - 4,
+    if (invT <= 0 && overlap(player.x + 4, player.y + 2, player.w - 8, player.h - 4,
                 cr.x0, cr.y, cr.x1 - cr.x0, 16)) return die();
   }
 
@@ -956,7 +988,7 @@ function update(dt){
     var ap = airPos(ar, tAll);
     var pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
     var adx = pcx - ap.x, ady = pcy - ap.y, arr = ap.r + 12;
-    if (adx * adx + ady * ady < arr * arr) return die();
+    if (invT <= 0 && adx * adx + ady * ady < arr * arr) return die();
   }
 
   /* 齿轮 */
@@ -966,7 +998,7 @@ function update(dt){
     var gp = gearPos(gg, tAll);
     var cxp = player.x + player.w / 2, cyp = player.y + player.h / 2;
     var dx = cxp - gp.x, dyy = cyp - gp.y, rr = gp.r + 13;
-    if (dx * dx + dyy * dyy < rr * rr) return die();
+    if (invT <= 0 && dx * dx + dyy * dyy < rr * rr) return die();
   }
 
   /* 蘑菇怪 */
@@ -2244,14 +2276,15 @@ function render(){
   drawCoins();
   drawCheckpoints();
   drawSea();
+  /* 地形和缺口背景先画，平台、道具与危险物留在前景 */
+  drawFloor();
   drawPlats();
   drawGears();
   drawAirs();
   drawCeil();
   drawItems();
   drawSpikes();
-  /* 先画地面、再画怪：否则坡道上的怪会被地面边缘切掉下半截 */
-  drawFloor();
+  /* 怪物始终在地面和平台之后，不能被坡面或云挡住 */
   drawEnemies();
   drawPlayer();
   drawFxs();
