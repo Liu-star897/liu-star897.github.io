@@ -17,7 +17,7 @@
        background-size:cover;background-position:center 42%;
        will-change:transform;transform:translateZ(0)}
   /* 山脊单独一层：横向拉满、底部贴住地面，用 background-repeat 循环 */
-  #ridge{position:absolute;left:0;right:0;bottom:6%;height:46%;z-index:0;
+  #ridge{position:absolute;left:0;right:0;bottom:-2%;height:46%;z-index:0;
          background-image:url("img/bg-far.png?v=3");
          background-size:auto 100%;background-repeat:repeat-x;background-color:transparent;
          background-position:0 100%;
@@ -438,7 +438,7 @@ function genWorld(){
       w = 1000;
       sg(x, x + w, y);
       /* 刺尖离地 195：单跳（头顶最高约 167）刚好过，二段跳（约 245）必撞 */
-      O.ceil.push({ x0: x + 160, x1: x + w - 160, y: y - 195 });
+      O.ceil.push({ x0: x + 30, x1: x + w - 30, y: y - 195 });
       O.spikes.push({ x: x + 420, n: 2 });
       O.spikes.push({ x: x + 760, n: 2 });
       foe(x + 300, y, 60, "armor");
@@ -1251,14 +1251,17 @@ function drawFloor(){
         /* 上沿要取两侧地面【在缺口边上】的高度：斜坡段的 s.y 是右端，
            直接拿 pb.y 会让填充从比地面更高的地方开始（云海冒到地面之上） */
         /* 云海向上延伸，遮住地面线下露出的浅蓝；坐标仍在世界空间。 */
-        var kTop = Math.max(pa.y, (pb.slope ? pb.y0 : pb.y)) - 100;
+        /* 云海顶面贴着地面线：-100 那版像一块抬高的台子。
+           留 30px 是因为贴图顶上有一段 alpha 淡出，实际看得见的云面正好落在地面线上 */
+        var kTop = Math.max(pa.y, (pb.slope ? pb.y0 : pb.y)) - 30;
         var kBot = H + camY + 80;
         ctx.save();
         ctx.beginPath(); ctx.rect(kx0, kTop, kx1 - kx0, kBot - kTop); ctx.clip();
         if (cloudSeaImg.ok && cloudSeaImg.width){
           /* 贴图向屏幕底部之外延伸，避免底缘蓝色区域露在画面内。 */
           var cTop = kTop;
-          var cH = kBot - cTop + 180;
+          /* 固定世界高度：以前 cH 跟着 camY 变，贴图的缩放与平铺相位会随镜头漂 */
+          var cH = 460;
           if (cH > 4){
             if (!cloudTile){
               /* 源图顶上约 16% 是深蓝夜空，裁掉它，白色云团就能更早出现、显得更高 */
@@ -1271,7 +1274,7 @@ function drawFloor(){
               tc.drawImage(cloudSeaImg, 0, srcTop, cloudSeaImg.width, th, 0, 0, cloudSeaImg.width, th);
               /* 关键：贴图自己顶上做真 alpha 淡出（destination-in），贴着夜空那圈云
                  渐变着消失。这样就不需要往上垫任何颜色，也就不可能垫出一条横线 */
-              var tg = tc.createLinearGradient(0, 0, 0, th * 0.15);
+              var tg = tc.createLinearGradient(0, 0, 0, th * 0.10);
               tg.addColorStop(0, "rgba(0,0,0,0)");
               tg.addColorStop(0.45, "rgba(0,0,0,.72)");
               tg.addColorStop(1, "rgba(0,0,0,1)");
@@ -1449,7 +1452,7 @@ function drawCeil(){
       /* 贴图纵向适配身体高度、横向拉长，再按【世界坐标】平铺。
          不能按屏幕坐标铺——那样贴图会跟着镜头一起滑，像贴在玻璃上。 */
       var cs = bodyH / ceilImg.height;
-      var dw = ceilImg.width * cs * 1.5;
+      var dw = ceilImg.width * cs;
       var startX = Math.floor((cr.x0 - 90) / dw) * dw;
       ctx.save();
       ctx.beginPath();
