@@ -717,11 +717,7 @@ reset();
 function jump(){
   if (state === "dead"){
     if (deadT > 0.75){
-      /* 掉坑：回检查点。命用完了就补满再回，不会卡在 0 命 */
-      if (lives <= 0){ lives = CONFIG.startLives; deathsSinceCp = 0; }
-      if (deathToCp) reviveAt(respawnX(startX));
-      else reviveAt(respawnX(deathX));
-      deathToCp = false;
+      reviveAfterDeath();
     }
     return;
   }
@@ -853,51 +849,54 @@ function airPos(a, t){
   return { x: a.x0 + (a.x1 - a.x0) * k, y: a.y, r: a.r };
 }
 
-/* fromPit：掉进河里 / 云海 / 土坑。
-   掉进去只结算一次，然后直接送回检查点——不能留在坑里每帧扣一次命。 */
+/* 死亡的统一规则（fromPit = 是掉进河里/云海/土坑）：
+     ① 有盾牌：盾挡下这一次，原地复活并短暂无敌（掉坑除外——坑里站不住，回最近的落脚点）；
+     ② 没盾：扣一条命。扣完还有命 → 原地复活；命扣光了 → 回最近的检查点，并把命补满。 */
+/* 死亡的统一规则：
+     ① 有盾牌  → 盾顶下这一次：普通伤害原地弹起（无敌 2.2s）；掉坑则消耗盾后回检查点。
+     ② 还有命  → 扣一条命，原地复活（掉坑除外，坑里站不住）。
+     ③ 命扣光  → 回最近的检查点，并把命补满。 */
 function die(fromPit){
   if (invT > 0) return;
-  if (fromPit){
-    deathX = player.x;
-    deathToCp = true;
-    if (shield > 0){
-      /* 先扣盾：盾牌挡下这一次，仍然回到检查点，不原地弹进坑里 */
-      shield = 0; shieldFx = 1;
-      SFX.shieldBreak();
+  deathX = player.x;
+
+  if (shield > 0){
+    shield = 0; shieldFx = 1;
+    SFX.shieldBreak();
+    if (fromPit){
+      deathToCp = true;
       state = "dead"; deadT = 0; shake = 0.8;
       return;
     }
-    lives--; deathsSinceCp++;
-    if (deathsSinceCp >= 3){ lives++; deathsSinceCp = 0; SFX.life(); }
-    state = "dead"; deadT = 0; shake = 1;
-    SFX.die();
-    return;
-  }
-  deathToCp = false;
-  /* 有护盾就先扣护盾：原地弹起来、短暂无敌，不算死 */
-  if (shield > 0){
-    shield = 0;
+    deathToCp = false;
     invT = 2.2;
-    shieldFx = 1;
-    deathX = player.x;
     player.vy = -620;
     player.ground = false; player.plat = null;
     airJumps = 1;
     shake = Math.max(shake, 0.5);
-    SFX.shieldBreak();
     return;
   }
-  deathX = player.x;
+
   lives--;
   deathsSinceCp++;
-  /* 从上个检查点起累计死三次，补一条命 */
-  if (deathsSinceCp >= 3){
-    lives++;
-    deathsSinceCp = 0;
-    SFX.life();
-  }
+  var bonus = false;
+  if (deathsSinceCp >= 3){ bonus = true; deathsSinceCp = 0; }
+
+  /* 掉坑一律回检查点；命扣光了也回检查点 */
+  deathToCp = (fromPit || lives <= 0);
+  if (lives <= 0) lives = CONFIG.startLives;
+  if (bonus){ lives++; SFX.life(); }
+
   state = "dead"; deadT = 0; shake = 1;
   SFX.die();
+}
+
+
+/* 死亡动画放完之后的复活：所有地方都走这一个出口 */
+function reviveAfterDeath(){
+  if (lives <= 0){ lives = CONFIG.startLives; deathsSinceCp = 0; }
+  reviveAt(deathToCp ? respawnX(startX) : respawnX(deathX));
+  deathToCp = false;
 }
 
 function respawnX(fromX){
@@ -930,11 +929,7 @@ function update(dt){
     deadT += dt;
     /* 死了就自己回去，不用再点一下——掉坑/落水本来就已经很难受了 */
     if (deadT > 0.75){
-      /* 掉坑：回检查点。命用完了就补满再回，不会卡在 0 命 */
-      if (lives <= 0){ lives = CONFIG.startLives; deathsSinceCp = 0; }
-      if (deathToCp) reviveAt(respawnX(startX));
-      else reviveAt(respawnX(deathX));
-      deathToCp = false;
+      reviveAfterDeath();
     }
     return;
   }
