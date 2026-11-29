@@ -1251,9 +1251,9 @@ function drawFloor(){
         /* 上沿要取两侧地面【在缺口边上】的高度：斜坡段的 s.y 是右端，
            直接拿 pb.y 会让填充从比地面更高的地方开始（云海冒到地面之上） */
         /* 云海向上延伸，遮住地面线下露出的浅蓝；坐标仍在世界空间。 */
-        /* 云海顶面贴着地面线：-100 那版像一块抬高的台子。
-           留 30px 是因为贴图顶上有一段 alpha 淡出，实际看得见的云面正好落在地面线上 */
-        var kTop = Math.max(pa.y, (pb.slope ? pb.y0 : pb.y)) - 30;
+        /* 云海顶面：-100 那版像一块抬高的台子，齐平那版从崖沿看还是贴着地面。
+           -10 是折中：崖壁比云面高出一点，从云台上又还看得见一条云海 */
+        var kTop = Math.max(pa.y, (pb.slope ? pb.y0 : pb.y)) - 10;
         var kBot = H + camY + 80;
         ctx.save();
         ctx.beginPath(); ctx.rect(kx0, kTop, kx1 - kx0, kBot - kTop); ctx.clip();
