@@ -393,7 +393,6 @@
     }
 
     chimeSound();
-    showHeart();
   }
 
   /* 五枚攒满 → 心形升起来，停留一会儿再散掉 */
@@ -460,16 +459,9 @@
       if (last){
         busy = true;
         bigWish(cx, cy);
-        setTimeout(function(){
-          thrown = 0;
-          busy = false;
-          updateTip();
-          resetLamps();
-          tipText.textContent = "可 以 再 许 一 次";
-          setTimeout(function(){
-            if (!busy && thrown === 0) tipText.textContent = "点 一 下 水 面";
-          }, 3400);
-        }, 3800);
+        tipText.textContent = "愿 望 正 在 亮 起";
+        setTimeout(function(){ document.body.style.transition = "opacity 1s ease"; document.body.style.opacity = "0"; }, 900);
+        setTimeout(function(){ window.location.href = "heart3d.html"; }, 1950);
       }
     }, 660);
   }
