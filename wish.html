@@ -160,6 +160,7 @@
 
   var NEED = 5;
   var thrown = 0;
+  var pending = 0;
   var busy = false;
 
   /* 廊架上的五个暖光点（三颗星灯 + 两盏地灯） */
@@ -397,7 +398,8 @@
   }
 
   function throwCoin(px, py){
-    if (busy) return;
+    if (busy || thrown + pending >= NEED) return;
+    pending++;
     var w = box.clientWidth, h = box.clientHeight;
     var cx = w * CX, cy = h * CY;
 
@@ -416,6 +418,7 @@
     setTimeout(function(){
       if (coin.parentNode) coin.parentNode.removeChild(coin);
 
+      pending--;
       thrown++;
       if (thrown > NEED) thrown = NEED;
       updateTip();
@@ -447,12 +450,6 @@
     throwCoin(e.clientX - rect.left, e.clientY - rect.top);
   });
 
-  box.addEventListener("touchstart", function(e){
-    if (e.touches.length !== 1) return;
-    var rect = box.getBoundingClientRect();
-    var t = e.touches[0];
-    throwCoin(t.clientX - rect.left, t.clientY - rect.top);
-  }, { passive: true });
 
   updateTip();
 })();
