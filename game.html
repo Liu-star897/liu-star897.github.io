@@ -1030,9 +1030,7 @@ function update(dt){
     if (cr.x1 < camX - 120 || cr.x0 > camX + W + 120) continue;
     /* 判定跟着石头实际轮廓走：按玩家横向占的几列取剖面最低点，
        画到哪儿就死到哪儿，不会出现"空气墙"也不会踩空进石头里 */
-    if (invT > 0 || !(hasCeilImg && ceilImg.width)) {
-      if (invT > 0) continue;
-    }
+    if (invT > 0) continue;
     var cTopNow = ceilTopAt(cr, player.x + 4 + (player.w - 8) * 0.5);
     if (overlap(player.x + 4, player.y + 2, player.w - 8, player.h - 4,
                 cr.x0, cTopNow, cr.x1 - cr.x0, 16)) return die();
