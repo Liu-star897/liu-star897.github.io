@@ -853,12 +853,10 @@ function airPos(a, t){
 }
 
 /* 死亡的统一规则（fromPit = 是掉进河里/云海/土坑）：
-     ① 有盾牌：盾挡下这一次，原地复活并短暂无敌（掉坑除外——坑里站不住，回最近的落脚点）；
-     ② 没盾：扣一条命。扣完还有命 → 原地复活；命扣光了 → 回最近的检查点，并把命补满。 */
-/* 死亡的统一规则：
-     ① 有盾牌  → 盾顶下这一次：普通伤害原地弹起（无敌 2.2s）；掉坑则消耗盾后回检查点。
-     ② 还有命  → 扣一条命，原地复活（掉坑除外，坑里站不住）。
-     ③ 命扣光  → 回最近的检查点，并把命补满。 */
+     —— 复活去哪，只看"这次死完还剩不剩命"，跟死因无关。
+     ① 有盾牌：盾顶下这一次。普通伤害原地弹起 + 无敌 2.2s；掉坑则落回最近的一块平地。
+     ② 扣一条命之后还有命：原地复活（掉坑除外 —— 坑里站不住，落回最近的平地）。
+     ③ 命被扣光了：不管是被怪打死还是掉坑里，一律回最近的检查点，并把命补满。 */
 function die(fromPit){
   if (invT > 0) return;
   deathX = player.x;
@@ -887,10 +885,16 @@ function die(fromPit){
   var bonus = false;
   if (deathsSinceCp >= 3){ bonus = true; deathsSinceCp = 0; }
 
-  /* 掉坑：落回最近一块平地（不消耗检查点）；命扣光了才回检查点 */
-  deathToPit = fromPit;
-  deathToCp = (!fromPit && lives <= 0);
-  if (lives <= 0) lives = CONFIG.startLives;
+  /* 唯一判据：命有没有扣光。
+     扣光了 → 回检查点（不管是被怪打死还是掉坑里）；
+     还有命 → 掉坑的落回最近平地，其余原地复活。 */
+  if (lives <= 0){
+    deathToCp = true; deathToPit = false;
+    lives = CONFIG.startLives;
+  } else {
+    deathToCp = false;
+    deathToPit = fromPit;
+  }
   if (bonus){ lives++; SFX.life(); }
 
   state = "dead"; deadT = 0; shake = 1;
