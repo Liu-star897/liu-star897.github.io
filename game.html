@@ -809,9 +809,13 @@ var CEIL_DW = 1400;
    单跳 167 过得去、二段跳 245 必撞，玩法没被改掉；
    其余石包都在 cr.y 之上，跟着剖面起伏，画到哪就撞到哪。 */
 /* 竖向基准：1.0 = 最凸的石包正好落在 cr.y。数值越小，整张岩顶越往下压。
-   0.93 ≈ 往下 22 世界像素：单跳（头顶离地约 167）还剩十几像素的空隙，
-   二段跳（约 245）会实实在在撞上去。 */
-var CEIL_ART_BOTTOM = 0.93;
+   0.95 ≈ 往下 16 世界像素：单跳（头顶离地约 167）还留 20px 空隙，
+   二段跳（约 245）会实实在在撞上去。再往下压单跳就贴脸了。 */
+var CEIL_ART_BOTTOM = 0.95;
+/* 贴图向左右各多铺出去多少。绘制和判定必须用同一个数——
+   以前绘制外扩了 420、判定只看 cr.x0..cr.x1，画出去的石头没有碰撞，
+   贴着石头跳也不会死，这就是"接触了贴图却没死"的来源。 */
+var CEIL_TP = 420;
 
 /* 某一列（世界坐标 wx）石头画到多低。返回值是谷底的世界 y：
    越大 = 石头垂得越低 = 越早撞到。 */
@@ -834,7 +838,7 @@ function ceilEdgeAt(cr, wx){
    取 max 而不是 min：整块岩顶是"从上面垂下来"的，最凸出的那个石包先碰头。 */
 function ceilHitY(cr, x0, x1){
   if (!(hasCeilImg && ceilImg.width && ceilProf)) return cr.y;
-  var lo = Math.max(x0, cr.x0), hi = Math.min(x1, cr.x1);
+  var lo = Math.max(x0, cr.x0 - CEIL_TP), hi = Math.min(x1, cr.x1 + CEIL_TP);
   if (hi <= lo) return null;
   var y = -1e9;
   var steps = 7;
@@ -1115,8 +1119,9 @@ function update(dt){
     /* 岩顶是从上面垂下来的：头顶越过"这一段的石沿"就算撞上。
        石沿按玩家横跨的几列取最凸（最低）的那一列，跟画出来的一模一样。 */
     var cHit = ceilHitY(cr, player.x + 4, player.x + player.w - 4);
+    /* 判定范围与绘制范围一致（同样外扩 CEIL_TP），画到哪儿就死到哪儿 */
     if (cHit !== null && player.y < cHit - 1 &&
-        player.x + player.w - 4 > cr.x0 && player.x + 4 < cr.x1) return die();
+        player.x + player.w - 4 > cr.x0 - CEIL_TP && player.x + 4 < cr.x1 + CEIL_TP) return die();
   }
 
   /* 空中陷阱：半空来回扫的齿轮 */
@@ -1603,7 +1608,7 @@ function drawCeil(){
       ctx.beginPath();
       /* 只按矩形裁：贴图自己下沿就是参差的山石边，画面里看着才算"头顶压着岩层"。
          以前这里收了个梯形，把参差的边切成一条直线，反而像一块被刀切平的板。 */
-      var tp = 420;
+      var tp = CEIL_TP;
       ctx.rect(x0 - tp, topY, (x1 - x0) + tp * 2, bodyH + 260);
       ctx.clip();
       var airTop = cr.y - dh * artBottom;
