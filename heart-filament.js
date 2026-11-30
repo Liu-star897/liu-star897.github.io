@@ -82,7 +82,7 @@ window.DSHHeartParticle = function (opts) {
         wid: rnd(2.2, 8.5) * WMUL,
         hue: pickHue(),
         tone: Math.random() < 0.45 ? 0 : 1,     /* 0 = 淡而亮，1 = 深而实 */
-        a: Math.random() < 0.18 ? rnd(0.26, 0.44) : rnd(0.06, 0.22),
+        a: Math.random() < 0.16 ? rnd(0.22, 0.36) : rnd(0.05, 0.18),
         dashed: Math.random() < 0.15,
         sp: rnd(0.7, 1.9),
         ph: rnd(0, Math.PI * 2),
@@ -211,13 +211,13 @@ window.DSHHeartParticle = function (opts) {
 
     var WID = [2.4, 3.6, 5.0, 6.6, 8.6];
     var TONE = [
-      { s: 95, l: 80, d: 1.0 },   /* 淡：亮但还带得住颜色 */
-      { s: 88, l: 58, d: 1.0 }    /* 深：实一点的紫红 / 蓝紫 */
+      { s: 84, l: 66, d: 1.0 },   /* 淡：偏灰的亮粉 */
+      { s: 92, l: 44, d: 1.0 }    /* 深：沉下去的紫红 / 蓝紫 */
     ];
     for (var hh = 0; hh < HUES; hh++) {
       var hueNow = Math.round(HUE0 + hh * HSTEP + HSTEP / 2);
       for (var aa = 0; aa < ALPH; aa++) {
-        var aNow = ((aa + 0.6) / ALPH * 0.42).toFixed(3);
+        var aNow = ((aa + 0.6) / ALPH * 0.34).toFixed(3);
         for (var tt = 0; tt < TONES; tt++) {
           var T = TONE[tt];
           for (var ww = 0; ww < WIDS; ww++) {
@@ -249,7 +249,7 @@ window.DSHHeartParticle = function (opts) {
           }
           var dp = dots[hh][aa][tt];
           if (dp.length) {
-            ctx.fillStyle = 'hsla(' + hueNow + ',' + T.s + '%,' + Math.min(96, T.l + 8) + '%,' + ((aa + 0.6) / ALPH * 0.22).toFixed(3) + ')';
+            ctx.fillStyle = 'hsla(' + hueNow + ',' + T.s + '%,' + Math.min(88, T.l + 10) + '%,' + ((aa + 0.6) / ALPH * 0.16).toFixed(3) + ')';
             ctx.beginPath();
             for (var s3 = 0; s3 < dp.length; s3 += 3) {
               var rad = Math.max(0.5, dp[s3 + 2] * 0.8);
