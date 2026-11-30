@@ -86,12 +86,12 @@ for(const q of sprites){
  // Quintic blends have zero first/second derivative at both ends.
  const ease=v=>{v=clamp(v);return v*v*v*(10+v*(-15+6*v));};
  // Different capture times keep the free-flight character instead of a synchronized morph.
- const settle=ease((t-q.arrival)/(10-q.arrival));
+ const settle=ease((t-q.arrival)/(14-q.arrival));
  function position(time){
   const free=flight(q,time);if(time<=q.arrival)return free;
-  const u=clamp((time-q.arrival)/(10-q.arrival)),e=ease(u),start=flight(q,q.arrival),v=flight(q,q.arrival+.001),duration=10-q.arrival;
+  const u=clamp((time-q.arrival)/(14-q.arrival)),e=ease(u),start=flight(q,q.arrival),v=flight(q,q.arrival+.001),duration=14-q.arrival;
   // Carry the incoming velocity through a short, damped glide; destination appears gradually.
-  const carry=u*Math.pow(1-u,3),drift=Math.sin(Math.PI*u)*Math.pow(1-u,2)*S*.025;
+  const carry=u*Math.pow(1-u,3)*(1-smooth(u/.28)),drift=Math.sin(Math.PI*u)*Math.pow(1-u,2)*S*.025;
   return {x:start.x+(q.targetX-start.x)*e+(v.x-start.x)/.001*duration*carry+Math.cos(q.phaseY)*drift,
    y:start.y+(q.targetY-start.y)*e+(v.y-start.y)/.001*duration*carry+Math.sin(q.phaseY)*drift,
    z:start.z+(q.targetZ-start.z)*e};
@@ -99,7 +99,7 @@ for(const q of sprites){
  const p=position(t),next=position(t+.002);
  let x=p.x,y=p.y,heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
  // Small local elliptical motion runs per strand after formation; the heart itself never scales.
- const flow=smooth((t-8.4)/1.6),clock=t*.65*q.speed+q.phase;
+ const flow=smooth((t-12)/2),clock=t*.65*q.speed+q.phase;
  const along=Math.sin(clock)*S*.013,across=Math.sin(clock*.71+q.phaseY)*S*.006;
  x+=flow*(Math.cos(q.baseAngle)*along-Math.sin(q.baseAngle)*across);
  y+=flow*(Math.sin(q.baseAngle)*along+Math.cos(q.baseAngle)*across);
@@ -119,16 +119,16 @@ for(const v of frame){const q=v.q;
  main.drawImage(q.image,-q.hx,-q.hy,q.w,q.h);main.restore();
 }
 main.globalAlpha=1;
-cv.dataset.phase=t<6?'dance':t<10?'gather':'flow';
+cv.dataset.phase=t<6?'dance':t<14?'gather':'flow';
 }
 
 function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);raf=requestAnimationFrame(tick);}
 function stop(){running=false;last=0;if(raf)cancelAnimationFrame(raf);raf=0;}
 function resume(){if(running||destroyed||document.hidden||reduced.matches)return;running=true;last=0;raf=requestAnimationFrame(tick);}
-function restart(){stop();elapsed=0;draw(reduced.matches?10:0);resume();}
-function resize(){build();draw(reduced.matches?10:elapsed);}
+function restart(){stop();elapsed=0;draw(reduced.matches?14:0);resume();}
+function resize(){build();draw(reduced.matches?14:elapsed);}
 function visibility(){if(document.hidden)stop();else resume();}
-function preference(){stop();if(reduced.matches)draw(10);else{draw(elapsed);resume();}}
+function preference(){stop();if(reduced.matches)draw(14);else{draw(elapsed);resume();}}
 function seek(seconds){stop();elapsed=Math.max(0,Number(seconds)||0);draw(elapsed);}
 function destroy(){stop();destroyed=true;removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',preference);sprites=[];stage.width=stage.height=0;}
 addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',preference);
