@@ -80,21 +80,15 @@ function flight(q,time){
 for(const q of sprites){
  // Quintic blends have zero first/second derivative at both ends.
  const ease=v=>{v=clamp(v);return v*v*v*(10+v*(-15+6*v));};
- const settle=ease((t-7.5)/2.5);
+ // Different capture times keep the free-flight character instead of a synchronized morph.
+ const settle=ease((t-q.arrival)/(10-q.arrival));
  function position(time){
-  const free=flight(q,time);
-  if(time<=6)return free;
-  const gather=ease((time-6)/1.4),unfold=ease((time-7.5)/2.5);
-  // Assign neighboring final angles to neighboring vortex lanes, so the swirl opens rather than crosses the centre.
-  const tx=q.targetX-W*.5,ty=q.targetY-H*.46;
-  const targetAngle=Math.atan2(ty,tx),targetRadius=Math.hypot(tx,ty);
-  const lane=.26+.55*q.orbit;
-  const spin=2.5*(time-7.4)*(1-unfold);
-  const angle=targetAngle+spin;
-  const radius=S*lane*(1-unfold)+targetRadius*unfold;
-  const vx=W*.5+Math.cos(angle)*radius;
-  const vy=H*.46+Math.sin(angle)*radius*(.78+.22*unfold);
-  return {x:free.x+(vx-free.x)*gather,y:free.y+(vy-free.y)*gather,z:free.z*(1-gather)+Math.sin(angle)*.45*gather*(1-unfold)+q.targetZ*unfold};
+  const free=flight(q,time),capture=ease((time-q.arrival)/(10-q.arrival));
+  // Continue the original oscillating trajectory while its excursion and target offset fade.
+  // No common centre, rotating ring, or intermediate silhouette.
+  return {x:free.x+(q.targetX-free.x)*capture,
+   y:free.y+(q.targetY-free.y)*capture,
+   z:free.z+(q.targetZ-free.z)*capture};
  }
  const p=position(t),next=position(t+.002);
  let x=p.x,y=p.y,heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
@@ -103,8 +97,12 @@ for(const q of sprites){
  const along=Math.sin(clock)*S*.013,across=Math.sin(clock*.71+q.phaseY)*S*.006;
  x+=flow*(Math.cos(q.baseAngle)*along-Math.sin(q.baseAngle)*across);
  y+=flow*(Math.sin(q.baseAngle)*along+Math.cos(q.baseAngle)*across);
- const delta=Math.atan2(Math.sin(heading-q.baseAngle),Math.cos(heading-q.baseAngle));
- frame.push({q,x,y,rotation:Math.atan2(Math.sin(delta)*(1-settle),settle+Math.cos(delta)*(1-settle))+Math.sin(t*q.speed+q.phase)*.2*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
+ // Near rest, instantaneous velocity may reverse; retain the entry heading and ease it home.
+ const entry=flight(q,q.arrival),entryNext=flight(q,q.arrival+.002);
+ const entryHeading=Math.atan2(entryNext.y-entry.y,entryNext.x-entry.x)+Math.PI;
+ const orient=t>=q.arrival?entryHeading:heading;
+ const delta=Math.atan2(Math.sin(orient-q.baseAngle),Math.cos(orient-q.baseAngle));
+ frame.push({q,x,y,rotation:delta*(1-settle)+Math.sin(t*q.speed+q.phase)*.2*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
 }
 frame.sort((a,b)=>a.z-b.z);
 for(const v of frame){const q=v.q;
@@ -115,7 +113,7 @@ for(const v of frame){const q=v.q;
  main.drawImage(q.image,-q.hx,-q.hy,q.w,q.h);main.restore();
 }
 main.globalAlpha=1;
-cv.dataset.phase=t<6?'dance':t<7.5?'vortex':t<10?'gather':'flow';
+cv.dataset.phase=t<6?'dance':t<10?'gather':'flow';
 }
 
 function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);raf=requestAnimationFrame(tick);}
