@@ -3,13 +3,18 @@ window.DSHHeartBundles=function(opts){
 opts=opts||{};
 
 'use strict';
-const cv=opts.canvas||document.getElementById('cv'),ctx=cv.getContext('2d');
+const cv=opts.canvas||document.getElementById('cv');let ctx=cv.getContext('2d');
+const main=ctx,reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let W=0,H=0,S=1,sprites=[],raf=0,elapsed=0,last=0,running=false,destroyed=false;
+const clamp=v=>Math.max(0,Math.min(1,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
+const stage=document.createElement('canvas');
+
 let seed=729;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}function between(a,b){return a+(b-a)*rand()}
 const palette=['#cd91ae','#d9a3bc','#b47d9e','#94658f','#b68fb3','#795779','#6f587c','#d8b3c6','#bb98b1'];
 function heart(t){return {x:16*Math.sin(t)**3/17,y:(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/17}}
 function geometry(t){const p=heart(t),a=heart(t-.002),b=heart(t+.002),dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;return {x:p.x,y:p.y,nx:-dy/l,ny:dx/l,tx:dx/l,ty:dy/l}}
 function project(x,y,z,S,W,H){const ry=-.24,rx=.12;let X=x*Math.cos(ry)+z*Math.sin(ry),Z=-x*Math.sin(ry)+z*Math.cos(ry),Y=y*Math.cos(rx)-Z*Math.sin(rx);Z=y*Math.sin(rx)+Z*Math.cos(rx);const f=3.8/(3.8-Z);return {x:W*.5+X*S*f,y:H*.46-Y*S*f,z:Z,f}}
-function render(){seed=729;const W=cv.clientWidth,H=cv.clientHeight,d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);const S=Math.min(W*.30,H*.37),items=[];
+function build(){seed=729;W=cv.clientWidth;H=cv.clientHeight;const d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;main.setTransform(d,0,0,d,0,0);S=Math.min(W*.30,H*.37);const items=[];sprites=[];stage.width=cv.width;stage.height=cv.height;const still=stage.getContext('2d');still.setTransform(d,0,0,d,0,0);
 // Each bundle owns a direction, depth and footprint. No per-particle radial emission.
 for(let bundle=0;bundle<112;bundle++){
 const t0=(bundle+.5)/112*Math.PI*2+between(-.045,.045),g0=geometry(t0);
@@ -46,15 +51,50 @@ items.sort((a,b)=>a.p.z-b.p.z);
 // Keep rear bundles darker without additive blending; front strands cover their intersections.
 const depthMin=Math.min(...items.map(q=>q.p.z)),depthMax=Math.max(...items.map(q=>q.p.z));
 for(const q of items){const depth=(q.p.z-depthMin)/(depthMax-depthMin||1);q.alpha*=.5+.5*depth;q.width*=.86+.2*depth;}
-for(const q of items){let {p,tail}=q,dx=tail.x-p.x,dy=tail.y-p.y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;
+for(let index=0;index<items.length;index++){const q=items[index];let {p,tail}=q,dx=tail.x-p.x,dy=tail.y-p.y,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;
+const endX=p.x+dx*Math.max(1,q.tailScale),endY=p.y+dy*Math.max(1,q.tailScale);
+const pad=Math.abs(q.bend)+q.width+2,left=Math.floor(Math.min(p.x,endX)-pad),top=Math.floor(Math.min(p.y,endY)-pad);
+const sw=Math.ceil(Math.abs(endX-p.x)+2*pad),sh=Math.ceil(Math.abs(endY-p.y)+2*pad);
+const image=document.createElement('canvas');image.width=Math.max(1,Math.ceil(sw*d));image.height=Math.max(1,Math.ceil(sh*d));ctx=image.getContext('2d');ctx.setTransform(d,0,0,d,-left*d,-top*d);
+sprites.push({image,x:left,y:top,w:sw,h:sh,phase:sample(index,139)*Math.PI*2,delay:sample(index,151)*.55,side:p.x<W/2?-1:1});
 const point=u=>{const head=q.bodyFraction,v=u<=head?u:head+(u-head)*q.tailScale;return {x:p.x+dx*v+nx*q.bend*Math.sin(u*Math.PI),y:p.y+dy*v+ny*q.bend*Math.sin(u*Math.PI)}};
 ctx.lineCap='round';ctx.lineJoin='round';
 if(q.dots){for(let j=0;j<17;j++){let u=j/16,v=point(u);ctx.globalAlpha=q.alpha*(1-u*.85);ctx.fillStyle=q.color;ctx.beginPath();ctx.arc(v.x,v.y,Math.max(.25,q.width*.4*(1-u*.8)),0,Math.PI*2);ctx.fill()}}
 else{for(let j=11;j>=0;j--){let u=j/12,a=point(u),b=point((j+1)/12);ctx.globalAlpha=q.alpha*(1-u*.94);ctx.strokeStyle=q.color;ctx.lineWidth=Math.max(.3,q.width*(1-u*.92));ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
 // Opaque rounded head, short enough to remain a discrete particle.
 const a=point(0),b=point(q.bodyFraction);ctx.globalAlpha=q.alpha;ctx.strokeStyle=q.color;ctx.lineWidth=q.width;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
-}ctx.globalAlpha=1;
-}addEventListener('resize',render);render();
-return {stop:function(){},restart:render,render:render,resize:render,destroy:function(){removeEventListener('resize',render);ctx.clearRect(0,0,cv.width,cv.height);}};
+ctx.globalAlpha=1;still.drawImage(image,left,top,sw,sh);
+}ctx=main;
+}
+function draw(t){
+main.clearRect(0,0,W,H);main.globalAlpha=1;main.globalCompositeOperation='source-over';
+if(t>=10||reduced.matches){main.drawImage(stage,0,0,W,H);cv.dataset.phase='complete';return;}
+const assemble=smooth(t/3.2),breakout=Math.sin(Math.PI*smooth((t-7)/2.6));
+const activity=smooth((t-3)/.6)*(1-smooth((t-9)/1));
+const beat=(Math.exp(-Math.pow((t-4.7)/.15,2))+.65*Math.exp(-Math.pow((t-5.05)/.18,2))+Math.exp(-Math.pow((t-6.15)/.15,2)))*.045;
+main.save();main.translate(W*.5,H*.46);main.rotate(Math.sin((t-3.2)*.85)*.035*activity);
+main.scale((1+beat)*(1-.07*Math.sin((t-3.2)*.7)*activity),1+beat);main.translate(-W*.5,-H*.46);
+for(const q of sprites){
+const e=smooth((t-q.delay)/2.65),flight=1-e,theta=flight*2.4+q.phase;
+const x=q.side*W*.48*flight+Math.cos(theta)*S*.22*flight+Math.cos(q.phase)*S*.21*breakout;
+const y=H*.30*flight+Math.sin(theta)*S*.36*flight+Math.sin(q.phase)*S*.17*breakout;
+main.globalAlpha=smooth((t-q.delay)/.65)*(1-.12*breakout);
+main.drawImage(q.image,q.x+x,q.y+y,q.w,q.h);
+}
+main.restore();main.globalAlpha=1;
+cv.dataset.phase=t<3.2?'assemble':t<7?'heartbeat':'reunite';
+}
+function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);if(elapsed<10)raf=requestAnimationFrame(tick);else{running=false;raf=0;}}
+function stop(){running=false;last=0;if(raf)cancelAnimationFrame(raf);raf=0;}
+function resume(){if(destroyed||document.hidden||reduced.matches||elapsed>=10)return;running=true;last=0;raf=requestAnimationFrame(tick);}
+function restart(){stop();elapsed=0;draw(reduced.matches?10:0);resume();}
+function resize(){build();draw(reduced.matches?10:elapsed);}
+function visibility(){if(document.hidden)stop();else resume();}
+function preference(){stop();if(reduced.matches)draw(10);else{draw(elapsed);resume();}}
+function seek(seconds){stop();elapsed=Math.max(0,Math.min(10,Number(seconds)||0));draw(elapsed);}
+function destroy(){stop();destroyed=true;removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',preference);sprites=[];stage.width=stage.height=0;}
+addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',preference);
+build();restart();
+return {stop,restart,resume,render:function(){draw(elapsed)},resize,destroy,seek,getState:function(){return {elapsed,running,strands:sprites.length}}};
 
 };
