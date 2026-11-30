@@ -56,7 +56,7 @@ const endX=p.x+dx*Math.max(1,q.tailScale),endY=p.y+dy*Math.max(1,q.tailScale);
 const pad=Math.abs(q.bend)+q.width+2,left=Math.floor(Math.min(p.x,endX)-pad),top=Math.floor(Math.min(p.y,endY)-pad);
 const sw=Math.ceil(Math.abs(endX-p.x)+2*pad),sh=Math.ceil(Math.abs(endY-p.y)+2*pad);
 const image=document.createElement('canvas');image.width=Math.max(1,Math.ceil(sw*d));image.height=Math.max(1,Math.ceil(sh*d));ctx=image.getContext('2d');ctx.setTransform(d,0,0,d,-left*d,-top*d);
-sprites.push({image,x:left,y:top,w:sw,h:sh,hx:p.x-left,hy:p.y-top,targetX:p.x,targetY:p.y,baseAngle:Math.atan2(dy,dx),phase:sample(index,139)*Math.PI*2,phaseY:sample(index,157)*Math.PI*2,speed:.65+sample(index,163)*.8,orbit:.35+sample(index,167)*.65,depthPhase:sample(index,173)*Math.PI*2,delay:sample(index,151)*.55,arrival:6.0+sample(index,179)*1.3,spin:(sample(index,181)-.5)*2});
+sprites.push({image,x:left,y:top,w:sw,h:sh,hx:p.x-left,hy:p.y-top,targetX:p.x,targetY:p.y,targetZ:p.z,baseAngle:Math.atan2(dy,dx),phase:sample(index,139)*Math.PI*2,phaseY:sample(index,157)*Math.PI*2,speed:.65+sample(index,163)*.8,orbit:.35+sample(index,167)*.65,depthPhase:sample(index,173)*Math.PI*2,delay:sample(index,151)*.55,arrival:6.0+sample(index,179)*1.3,spin:(sample(index,181)-.5)*2});
 const point=u=>{const head=q.bodyFraction,v=u<=head?u:head+(u-head)*q.tailScale;return {x:p.x+dx*v+nx*q.bend*Math.sin(u*Math.PI),y:p.y+dy*v+ny*q.bend*Math.sin(u*Math.PI)}};
 ctx.lineCap='round';ctx.lineJoin='round';
 if(q.dots){for(let j=0;j<17;j++){let u=j/16,v=point(u);ctx.globalAlpha=q.alpha*(1-u*.85);ctx.fillStyle=q.color;ctx.beginPath();ctx.arc(v.x,v.y,Math.max(.25,q.width*.4*(1-u*.8)),0,Math.PI*2);ctx.fill()}}
@@ -68,7 +68,7 @@ ctx.globalAlpha=1;still.drawImage(image,left,top,sw,sh);
 }
 function draw(t){
 main.clearRect(0,0,W,H);main.globalAlpha=1;main.globalCompositeOperation='source-over';
-if(t>=10||reduced.matches){main.drawImage(stage,0,0,W,H);cv.dataset.phase='complete';return;}
+if(reduced.matches){main.drawImage(stage,0,0,W,H);cv.dataset.phase='complete';return;}
 // Each strand follows its own crossing orbit before independently steering home.
 const frame=[];
 function flight(q,time){
@@ -80,11 +80,29 @@ function flight(q,time){
 for(const q of sprites){
  const settle=smooth((t-q.arrival)/(9.85-q.arrival));
  const p=flight(q,t),next=flight(q,t+.016);
- const x=p.x+(q.targetX-p.x)*settle,y=p.y+(q.targetY-p.y)*settle;
- // Head leads the flight, tail points backwards; unwind smoothly to the approved final pose.
- const heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
+ let x=p.x,y=p.y,heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
+ const u=clamp((t-q.arrival)/(9.85-q.arrival));
+ if(t>=q.arrival){
+  // Cubic ribbons start at the actual flight position and velocity: no sudden turn at 6s.
+  const start=flight(q,q.arrival),v=flight(q,q.arrival+.001),duration=9.85-q.arrival;
+  const c1x=start.x+(v.x-start.x)/.001*duration/3,c1y=start.y+(v.y-start.y)/.001*duration/3;
+  const turn=q.spin<0?-1:1,angle=q.baseAngle+turn*.9;
+  const c2x=q.targetX-Math.cos(angle)*S*.28*(1-u),c2y=q.targetY-Math.sin(angle)*S*.28*(1-u);
+  // Follow the ribbon continuously, then blend orientation into the final bundle.
+  const b=1-u;
+  x=b*b*b*start.x+3*b*b*u*c1x+3*b*u*u*c2x+u*u*u*q.targetX;
+  y=b*b*b*start.y+3*b*b*u*c1y+3*b*u*u*c2y+u*u*u*q.targetY;
+  const vx=3*b*b*(c1x-start.x)+6*b*u*(c2x-c1x)+3*u*u*(q.targetX-c2x);
+  const vy=3*b*b*(c1y-start.y)+6*b*u*(c2y-c1y)+3*u*u*(q.targetY-c2y);
+  heading=Math.atan2(vy,vx)+Math.PI;
+ }
+ // Small local elliptical motion runs per strand after formation; the heart itself never scales.
+ const flow=smooth((t-8.4)/1.6),clock=t*.65*q.speed+q.phase;
+ const along=Math.sin(clock)*S*.013,across=Math.sin(clock*.71+q.phaseY)*S*.006;
+ x+=flow*(Math.cos(q.baseAngle)*along-Math.sin(q.baseAngle)*across);
+ y+=flow*(Math.sin(q.baseAngle)*along+Math.cos(q.baseAngle)*across);
  const delta=Math.atan2(Math.sin(heading-q.baseAngle),Math.cos(heading-q.baseAngle));
- frame.push({q,x,y,rotation:(delta+Math.sin(t*q.speed+q.phase)*.2)*(1-settle),z:p.z*(1-settle),settle});
+ frame.push({q,x,y,rotation:(delta+Math.sin(t*q.speed+q.phase)*.2)*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
 }
 frame.sort((a,b)=>a.z-b.z);
 for(const v of frame){const q=v.q;
@@ -95,17 +113,17 @@ for(const v of frame){const q=v.q;
  main.drawImage(q.image,-q.hx,-q.hy,q.w,q.h);main.restore();
 }
 main.globalAlpha=1;
-cv.dataset.phase=t<6?'dance':'gather';
+cv.dataset.phase=t<6?'dance':t<10?'gather':'flow';
 }
 
-function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);if(elapsed<10)raf=requestAnimationFrame(tick);else{running=false;raf=0;}}
+function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);raf=requestAnimationFrame(tick);}
 function stop(){running=false;last=0;if(raf)cancelAnimationFrame(raf);raf=0;}
-function resume(){if(running||destroyed||document.hidden||reduced.matches||elapsed>=10)return;running=true;last=0;raf=requestAnimationFrame(tick);}
+function resume(){if(running||destroyed||document.hidden||reduced.matches)return;running=true;last=0;raf=requestAnimationFrame(tick);}
 function restart(){stop();elapsed=0;draw(reduced.matches?10:0);resume();}
 function resize(){build();draw(reduced.matches?10:elapsed);}
 function visibility(){if(document.hidden)stop();else resume();}
 function preference(){stop();if(reduced.matches)draw(10);else{draw(elapsed);resume();}}
-function seek(seconds){stop();elapsed=Math.max(0,Math.min(10,Number(seconds)||0));draw(elapsed);}
+function seek(seconds){stop();elapsed=Math.max(0,Number(seconds)||0);draw(elapsed);}
 function destroy(){stop();destroyed=true;removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',preference);sprites=[];stage.width=stage.height=0;}
 addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',preference);
 build();restart();
