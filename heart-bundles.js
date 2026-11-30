@@ -91,9 +91,13 @@ for(const q of sprites){
   const free=flight(q,time);if(time<=q.arrival)return free;
   const u=clamp((time-q.arrival)/(14-q.arrival)),e=ease(u),start=flight(q,q.arrival),v=flight(q,q.arrival+.001),duration=14-q.arrival;
   // Carry the incoming velocity through a short, damped glide; destination appears gradually.
-  const carry=u*Math.pow(1-u,3)*(1-smooth(u/.28)),drift=Math.sin(Math.PI*u)*Math.pow(1-u,2)*S*.025;
-  return {x:start.x+(q.targetX-start.x)*e+(v.x-start.x)/.001*duration*carry+Math.cos(q.phaseY)*drift,
-   y:start.y+(q.targetY-start.y)*e+(v.y-start.y)/.001*duration*carry+Math.sin(q.phaseY)*drift,
+  const carry=u*Math.pow(1-u,3)*(1-smooth(u/.28));
+  const dx=q.targetX-start.x,dy=q.targetY-start.y,len=Math.hypot(dx,dy)||1;
+  const envelope=Math.pow(Math.sin(Math.PI*u),2)*(1-u);
+  const swim=envelope*(Math.sin(u*Math.PI*(3+q.speed)+q.phaseY)*S*.09+q.spin*S*.10);
+  const drift=envelope*Math.sin(u*Math.PI*2+q.phase)*S*.025;
+  return {x:start.x+(q.targetX-start.x)*e+(v.x-start.x)/.001*duration*carry-dy/len*swim+dx/len*drift,
+   y:start.y+(q.targetY-start.y)*e+(v.y-start.y)/.001*duration*carry+dx/len*swim+dy/len*drift,
    z:start.z+(q.targetZ-start.z)*e};
  }
  const p=position(t),next=position(t+.002);
@@ -103,12 +107,26 @@ for(const q of sprites){
  const along=Math.sin(clock)*S*.013,across=Math.sin(clock*.71+q.phaseY)*S*.006;
  x+=flow*(Math.cos(q.baseAngle)*along-Math.sin(q.baseAngle)*across);
  y+=flow*(Math.sin(q.baseAngle)*along+Math.cos(q.baseAngle)*across);
- // Near rest, instantaneous velocity may reverse; retain the entry heading and ease it home.
- const entry=flight(q,q.arrival),entryNext=flight(q,q.arrival+.002);
- const entryHeading=Math.atan2(entryNext.y-entry.y,entryNext.x-entry.x)+Math.PI;
- const orient=t>=q.arrival?entryHeading:heading;
- const delta=Math.atan2(Math.sin(orient-q.baseAngle),Math.cos(orient-q.baseAngle));
- frame.push({q,x,y,rotation:delta*(1-settle)+Math.atan2(Math.sin(q.landingAngle-q.baseAngle),Math.cos(q.landingAngle-q.baseAngle))*settle+Math.sin(t*q.speed+q.phase)*.2*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
+ // Unwrap sampled headings along each swimming path; never flip across +/- pi.
+ if(!q.swimAngles){
+  const entry=flight(q,q.arrival),v=flight(q,q.arrival+.002);
+  let angle=Math.atan2(v.y-entry.y,v.x-entry.x)+Math.PI;
+  q.swimAngles=[angle];
+  for(let i=1;i<=120;i++){
+   const at=q.arrival+(14-q.arrival)*Math.min(i/120,.997);
+   const p0=position(at),p1=position(at+.001);
+   const raw=Math.atan2(p1.y-p0.y,p1.x-p0.x)+Math.PI;
+   angle+=Math.atan2(Math.sin(raw-angle),Math.cos(raw-angle));q.swimAngles.push(angle);
+  }
+ }
+ const u=clamp((t-q.arrival)/(14-q.arrival)),sample=u*120,j=Math.min(119,Math.floor(sample));
+ const swimHeading=q.swimAngles[j]+(q.swimAngles[j+1]-q.swimAngles[j])*(sample-j);
+ const orient=t>=q.arrival?swimHeading:heading;
+ const delta=orient-q.baseAngle;
+ const finalAngle=q.landingAngle-q.baseAngle;
+ const landing=finalAngle+Math.round((delta-finalAngle)/(Math.PI*2))*Math.PI*2;
+ const align=smooth((u-.65)/.35);
+ frame.push({q,x,y,rotation:delta*(1-align)+landing*align+Math.sin(t*q.speed+q.phase)*.2*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
 }
 frame.sort((a,b)=>a.z-b.z);
 for(const v of frame){const q=v.q;
