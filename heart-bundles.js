@@ -89,16 +89,21 @@ for(const q of sprites){
  const settle=ease((t-q.arrival)/(14-q.arrival));
  function position(time){
   const free=flight(q,time);if(time<=q.arrival)return free;
-  const u=clamp((time-q.arrival)/(14-q.arrival)),e=ease(u),start=flight(q,q.arrival),v=flight(q,q.arrival+.001),duration=14-q.arrival;
-  // Carry the incoming velocity through a short, damped glide; destination appears gradually.
-  const carry=u*Math.pow(1-u,3)*(1-smooth(u/.28));
-  const dx=q.targetX-start.x,dy=q.targetY-start.y,len=Math.hypot(dx,dy)||1;
-  const envelope=Math.pow(Math.sin(Math.PI*u),2)*(1-u);
-  const swim=envelope*(Math.sin(u*Math.PI*(3+q.speed)+q.phaseY)*S*.09+q.spin*S*.10);
-  const drift=envelope*Math.sin(u*Math.PI*2+q.phase)*S*.025;
-  return {x:start.x+(q.targetX-start.x)*e+(v.x-start.x)/.001*duration*carry-dy/len*swim+dx/len*drift,
-   y:start.y+(q.targetY-start.y)*e+(v.y-start.y)/.001*duration*carry+dx/len*swim+dy/len*drift,
-   z:start.z+(q.targetZ-start.z)*e};
+  const duration=14-q.arrival,u=clamp((time-q.arrival)/duration);
+  const start=flight(q,q.arrival),before=flight(q,q.arrival-.001),after=flight(q,q.arrival+.001);
+  const velocityX=(after.x-before.x)/.002,velocityY=(after.y-before.y)/.002;
+  const speed=Math.hypot(velocityX,velocityY)||1;
+  // Cubic Hermite enters with the exact existing velocity, and leaves at the local flow velocity.
+  const clock=14*.65*q.speed+q.phase;
+  const alongV=Math.cos(clock)*S*.013*.65*q.speed;
+  const acrossV=Math.cos(clock*.71+q.phaseY)*S*.006*.71*.65*q.speed;
+  const endVX=Math.cos(q.baseAngle)*alongV-Math.sin(q.baseAngle)*acrossV;
+  const endVY=Math.sin(q.baseAngle)*alongV+Math.cos(q.baseAngle)*acrossV;
+  const s=u*u*(3-2*u),h10=u*(1-u)*(1-u)*(1-smooth(u/.30)),h11=u*u*(u-1);
+  // Preserve incoming velocity exactly at capture, without adding a sinusoidal detour.
+  return {x:start.x+(q.targetX-start.x)*s+velocityX*duration*h10+endVX*duration*h11,
+   y:start.y+(q.targetY-start.y)*s+velocityY*duration*h10+endVY*duration*h11,
+   z:start.z+(q.targetZ-start.z)*s};
  }
  const p=position(t),next=position(t+.002);
  let x=p.x,y=p.y,heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
