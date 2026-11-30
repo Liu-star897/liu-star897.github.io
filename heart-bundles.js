@@ -56,7 +56,7 @@ const endX=p.x+dx*Math.max(1,q.tailScale),endY=p.y+dy*Math.max(1,q.tailScale);
 const pad=Math.abs(q.bend)+q.width+2,left=Math.floor(Math.min(p.x,endX)-pad),top=Math.floor(Math.min(p.y,endY)-pad);
 const sw=Math.ceil(Math.abs(endX-p.x)+2*pad),sh=Math.ceil(Math.abs(endY-p.y)+2*pad);
 const image=document.createElement('canvas');image.width=Math.max(1,Math.ceil(sw*d));image.height=Math.max(1,Math.ceil(sh*d));ctx=image.getContext('2d');ctx.setTransform(d,0,0,d,-left*d,-top*d);
-sprites.push({image,x:left,y:top,w:sw,h:sh,phase:sample(index,139)*Math.PI*2,delay:sample(index,151)*.55,side:p.x<W/2?-1:1});
+sprites.push({image,x:left,y:top,w:sw,h:sh,hx:p.x-left,hy:p.y-top,targetX:p.x,targetY:p.y,baseAngle:Math.atan2(dy,dx),phase:sample(index,139)*Math.PI*2,phaseY:sample(index,157)*Math.PI*2,speed:.65+sample(index,163)*.8,orbit:.35+sample(index,167)*.65,depthPhase:sample(index,173)*Math.PI*2,delay:sample(index,151)*.55,arrival:6.0+sample(index,179)*1.3,spin:(sample(index,181)-.5)*2});
 const point=u=>{const head=q.bodyFraction,v=u<=head?u:head+(u-head)*q.tailScale;return {x:p.x+dx*v+nx*q.bend*Math.sin(u*Math.PI),y:p.y+dy*v+ny*q.bend*Math.sin(u*Math.PI)}};
 ctx.lineCap='round';ctx.lineJoin='round';
 if(q.dots){for(let j=0;j<17;j++){let u=j/16,v=point(u);ctx.globalAlpha=q.alpha*(1-u*.85);ctx.fillStyle=q.color;ctx.beginPath();ctx.arc(v.x,v.y,Math.max(.25,q.width*.4*(1-u*.8)),0,Math.PI*2);ctx.fill()}}
@@ -69,24 +69,38 @@ ctx.globalAlpha=1;still.drawImage(image,left,top,sw,sh);
 function draw(t){
 main.clearRect(0,0,W,H);main.globalAlpha=1;main.globalCompositeOperation='source-over';
 if(t>=10||reduced.matches){main.drawImage(stage,0,0,W,H);cv.dataset.phase='complete';return;}
-const assemble=smooth(t/3.2),breakout=Math.sin(Math.PI*smooth((t-7)/2.6));
-const activity=smooth((t-3)/.6)*(1-smooth((t-9)/1));
-const beat=(Math.exp(-Math.pow((t-4.7)/.15,2))+.65*Math.exp(-Math.pow((t-5.05)/.18,2))+Math.exp(-Math.pow((t-6.15)/.15,2)))*.045;
-main.save();main.translate(W*.5,H*.46);main.rotate(Math.sin((t-3.2)*.85)*.035*activity);
-main.scale((1+beat)*(1-.07*Math.sin((t-3.2)*.7)*activity),1+beat);main.translate(-W*.5,-H*.46);
+// Each strand follows its own crossing orbit before independently steering home.
+const frame=[];
+function flight(q,time){
+ const a=q.phase+time*q.speed;
+ return {x:W*.5+Math.sin(a)*W*.36*q.orbit+Math.sin(a*1.73+q.phaseY)*W*.10,
+ y:H*.46+Math.sin(time*q.speed*1.27+q.phaseY)*H*.32+Math.cos(a*1.9)*H*.08,
+ z:Math.sin(time*q.speed*.7+q.depthPhase)};
+}
 for(const q of sprites){
-const e=smooth((t-q.delay)/2.65),flight=1-e,theta=flight*2.4+q.phase;
-const x=q.side*W*.48*flight+Math.cos(theta)*S*.22*flight+Math.cos(q.phase)*S*.21*breakout;
-const y=H*.30*flight+Math.sin(theta)*S*.36*flight+Math.sin(q.phase)*S*.17*breakout;
-main.globalAlpha=smooth((t-q.delay)/.65)*(1-.12*breakout);
-main.drawImage(q.image,q.x+x,q.y+y,q.w,q.h);
+ const settle=smooth((t-q.arrival)/(9.85-q.arrival));
+ const p=flight(q,t),next=flight(q,t+.016);
+ const x=p.x+(q.targetX-p.x)*settle,y=p.y+(q.targetY-p.y)*settle;
+ // Head leads the flight, tail points backwards; unwind smoothly to the approved final pose.
+ const heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
+ const delta=Math.atan2(Math.sin(heading-q.baseAngle),Math.cos(heading-q.baseAngle));
+ frame.push({q,x,y,rotation:(delta+Math.sin(t*q.speed+q.phase)*.2)*(1-settle),z:p.z*(1-settle),settle});
 }
-main.restore();main.globalAlpha=1;
-cv.dataset.phase=t<3.2?'assemble':t<7?'heartbeat':'reunite';
+frame.sort((a,b)=>a.z-b.z);
+for(const v of frame){const q=v.q;
+ main.globalAlpha=smooth((t-q.delay)/.75)*(.65+.35*(v.z+1)/2)*(1-v.settle)+v.settle;
+ main.save();main.translate(v.x,v.y);main.rotate(v.rotation);
+ // Scale belongs to the individual strand's flight depth, never the whole heart.
+ const depthScale=1+v.z*.13*(1-v.settle);main.scale(depthScale,depthScale);
+ main.drawImage(q.image,-q.hx,-q.hy,q.w,q.h);main.restore();
 }
+main.globalAlpha=1;
+cv.dataset.phase=t<6?'dance':'gather';
+}
+
 function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);if(elapsed<10)raf=requestAnimationFrame(tick);else{running=false;raf=0;}}
 function stop(){running=false;last=0;if(raf)cancelAnimationFrame(raf);raf=0;}
-function resume(){if(destroyed||document.hidden||reduced.matches||elapsed>=10)return;running=true;last=0;raf=requestAnimationFrame(tick);}
+function resume(){if(running||destroyed||document.hidden||reduced.matches||elapsed>=10)return;running=true;last=0;raf=requestAnimationFrame(tick);}
 function restart(){stop();elapsed=0;draw(reduced.matches?10:0);resume();}
 function resize(){build();draw(reduced.matches?10:elapsed);}
 function visibility(){if(document.hidden)stop();else resume();}
