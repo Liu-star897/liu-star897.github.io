@@ -65,30 +65,36 @@ else{for(let j=11;j>=0;j--){let u=j/12,a=point(u),b=point((j+1)/12);ctx.globalAl
 const a=point(0),b=point(q.bodyFraction);ctx.globalAlpha=q.alpha;ctx.strokeStyle=q.color;ctx.lineWidth=q.width;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
 ctx.globalAlpha=1;still.drawImage(image,left,top,sw,sh);
 }ctx=main;
+// One-to-one local matching: no strand must cross the scene to reach its original arbitrary slot.
+const slots=sprites.map(q=>({x:q.targetX,y:q.targetY,z:q.targetZ,angle:q.baseAngle}));
+const available=new Set(slots.map((_,i)=>i));let originalTravel=0,localTravel=0;
+for(const q of sprites){
+ const time=q.arrival,free=flight(q,time);originalTravel+=Math.hypot(q.targetX-free.x,q.targetY-free.y);let best=-1,cost=Infinity;
+ for(const i of available){const p=slots[i],dx=p.x-free.x,dy=p.y-free.y;const c=dx*dx+dy*dy;if(c<cost){cost=c;best=i;}}
+ const slot=slots[best];available.delete(best);localTravel+=Math.sqrt(cost);
+ q.targetX=slot.x;q.targetY=slot.y;q.targetZ=slot.z;q.landingAngle=slot.angle;
 }
+cv.dataset.originalTravel=(originalTravel/sprites.length).toFixed(2);cv.dataset.localTravel=(localTravel/sprites.length).toFixed(2);
+}
+function flight(q,time){const a=q.phase+time*q.speed;return {x:W*.5+Math.sin(a)*W*.36*q.orbit+Math.sin(a*1.73+q.phaseY)*W*.10,y:H*.46+Math.sin(time*q.speed*1.27+q.phaseY)*H*.32+Math.cos(a*1.9)*H*.08,z:Math.sin(time*q.speed*.7+q.depthPhase)};}
 function draw(t){
 main.clearRect(0,0,W,H);main.globalAlpha=1;main.globalCompositeOperation='source-over';
 if(reduced.matches){main.drawImage(stage,0,0,W,H);cv.dataset.phase='complete';return;}
 // Each strand follows its own crossing orbit before independently steering home.
 const frame=[];
-function flight(q,time){
- const a=q.phase+time*q.speed;
- return {x:W*.5+Math.sin(a)*W*.36*q.orbit+Math.sin(a*1.73+q.phaseY)*W*.10,
- y:H*.46+Math.sin(time*q.speed*1.27+q.phaseY)*H*.32+Math.cos(a*1.9)*H*.08,
- z:Math.sin(time*q.speed*.7+q.depthPhase)};
-}
 for(const q of sprites){
  // Quintic blends have zero first/second derivative at both ends.
  const ease=v=>{v=clamp(v);return v*v*v*(10+v*(-15+6*v));};
  // Different capture times keep the free-flight character instead of a synchronized morph.
  const settle=ease((t-q.arrival)/(10-q.arrival));
  function position(time){
-  const free=flight(q,time),capture=ease((time-q.arrival)/(10-q.arrival));
-  // Continue the original oscillating trajectory while its excursion and target offset fade.
-  // No common centre, rotating ring, or intermediate silhouette.
-  return {x:free.x+(q.targetX-free.x)*capture,
-   y:free.y+(q.targetY-free.y)*capture,
-   z:free.z+(q.targetZ-free.z)*capture};
+  const free=flight(q,time);if(time<=q.arrival)return free;
+  const u=clamp((time-q.arrival)/(10-q.arrival)),e=ease(u),start=flight(q,q.arrival),v=flight(q,q.arrival+.001),duration=10-q.arrival;
+  // Carry the incoming velocity through a short, damped glide; destination appears gradually.
+  const carry=u*Math.pow(1-u,3),drift=Math.sin(Math.PI*u)*Math.pow(1-u,2)*S*.025;
+  return {x:start.x+(q.targetX-start.x)*e+(v.x-start.x)/.001*duration*carry+Math.cos(q.phaseY)*drift,
+   y:start.y+(q.targetY-start.y)*e+(v.y-start.y)/.001*duration*carry+Math.sin(q.phaseY)*drift,
+   z:start.z+(q.targetZ-start.z)*e};
  }
  const p=position(t),next=position(t+.002);
  let x=p.x,y=p.y,heading=Math.atan2(next.y-p.y,next.x-p.x)+Math.PI;
@@ -102,7 +108,7 @@ for(const q of sprites){
  const entryHeading=Math.atan2(entryNext.y-entry.y,entryNext.x-entry.x)+Math.PI;
  const orient=t>=q.arrival?entryHeading:heading;
  const delta=Math.atan2(Math.sin(orient-q.baseAngle),Math.cos(orient-q.baseAngle));
- frame.push({q,x,y,rotation:delta*(1-settle)+Math.sin(t*q.speed+q.phase)*.2*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
+ frame.push({q,x,y,rotation:delta*(1-settle)+Math.atan2(Math.sin(q.landingAngle-q.baseAngle),Math.cos(q.landingAngle-q.baseAngle))*settle+Math.sin(t*q.speed+q.phase)*.2*(1-settle)+flow*Math.sin(clock*.8)*.045,z:p.z*(1-settle)+q.targetZ*settle,settle});
 }
 frame.sort((a,b)=>a.z-b.z);
 for(const v of frame){const q=v.q;
