@@ -51,28 +51,6 @@
     100%{ opacity:0; transform:translate(calc(var(--dx) * 1.55), 16px) scale(.6) }
   }
 
-  /* 爱心 */
-  .heart{position:absolute;transform:translate(-50%,-50%);line-height:1;
-        --wx:0px; --hy:210px;
-        color:#ff9fc4;text-shadow:0 0 15px rgba(255,110,165,.95),0 0 36px rgba(255,90,150,.5);
-        animation:up 2.9s cubic-bezier(.2,.5,.3,1) forwards}
-  @keyframes up{
-    0%{ opacity:0; transform:translate(-50%,-50%) scale(.35) }
-    15%{ opacity:1; transform:translate(calc(-50% + var(--wx) * .18), calc(-50% - var(--hy) * .12)) scale(1.06) }
-    68%{ opacity:.94; transform:translate(calc(-50% + var(--wx) * .78), calc(-50% - var(--hy) * .74)) scale(1) }
-    100%{ opacity:0; transform:translate(calc(-50% + var(--wx)), calc(-50% - var(--hy))) scale(1.12) }
-  }
-
-  /* 井口的光晕（攒满时用） */
-  .glow{position:absolute;border-radius:50%;transform:translate(-50%,-50%);
-        background:radial-gradient(circle,rgba(255,244,214,.9),rgba(255,206,150,.34) 42%,rgba(255,190,120,0) 70%);
-        animation:gl 2.4s ease-out forwards}
-  @keyframes gl{
-    0%{ opacity:0; transform:translate(-50%,-50%) scale(.4) }
-    22%{ opacity:1; transform:translate(-50%,-50%) scale(1) }
-    100%{ opacity:0; transform:translate(-50%,-50%) scale(1.5) }
-  }
-
   #head{position:absolute;left:0;right:0;top:0;padding:2.4vh 4vw 5vh;text-align:center;
         background:linear-gradient(180deg,rgba(4,7,16,.86),rgba(4,7,16,.34) 62%,rgba(4,7,16,0));
         pointer-events:none;z-index:3}
@@ -129,16 +107,18 @@
     50%{ opacity:.9 }
   }
 
-  /* 五枚攒满后升起来的心 */
-  #heartLayer{position:absolute;inset:0;z-index:4;pointer-events:none;
-        opacity:0;transition:opacity 1.1s ease}
-  #heartLayer.on{opacity:1}
-  #heartCv{display:block;width:100%;height:100%}
-
   #dots{display:flex;gap:5px}
   .dot{width:5px;height:5px;border-radius:50%;background:rgba(230,211,172,.26);
        transition:background .4s,box-shadow .4s,transform .3s}
   .dot.on{background:#ffd98a;box-shadow:0 0 9px rgba(255,205,120,.95);transform:scale(1.15)}
+  #wishSky{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10;opacity:0;pointer-events:none;transition:opacity 1.8s cubic-bezier(.22,.61,.36,1);background:transparent}
+  #wrap,#head,#tip,#back{transition:opacity 1.45s ease}
+  body.scene-changing #wishSky{opacity:1;pointer-events:auto}
+  body.scene-changing #wrap,body.scene-changing #head,body.scene-changing #tip,body.scene-changing #back{opacity:0;pointer-events:none}
+  body.scene-changing #stage{animation:none}body.scene-changing .lan,body.scene-changing #moon{animation-play-state:paused}
+  #sceneRetry{position:fixed;bottom:10%;left:50%;transform:translateX(-50%);z-index:8;padding:12px 20px;color:#f9dded;background:#17122c;border:1px solid #e7acd166;border-radius:24px;cursor:pointer}
+  [hidden]{display:none!important}
+  @media(prefers-reduced-motion:reduce){body{animation:none}#wishSky,#wrap,#head,#tip,#back{transition:none}.ripple,.flash,.drop,.lan,#moon{animation:none}.coin{transition-duration:.1s}#moon,.bcoin,.lan,.dot{transition:none}}
 </style>
 </head>
 <body>
@@ -146,7 +126,6 @@
   <img src="img/wish.jpg" alt="许愿池">
   <div id="fx"></div>
   <div id="stage"></div>
-  <div id="heartLayer"><canvas id="heartCv"></canvas></div>
 </div></div>
 
 <div id="head">
@@ -155,9 +134,11 @@
 </div>
 
 <a id="back" href="home.html">← 回夜市</a>
-<div id="tip"><span id="tiptext">点 一 下 水 面</span><span id="dots"></span></div>
+<div id="tip"><span id="tiptext" role="status" aria-live="polite">点 一 下 水 面</span><span id="dots"></span></div>
 
-<script src="heart.js"></script>
+
+<iframe id="wishSky" title="愿望星空" aria-hidden="true" inert tabindex="-1"></iframe>
+<button id="sceneRetry" type="button" hidden>重新打开星空</button>
 <script>
 (function(){
   var box = document.getElementById("box");
@@ -204,6 +185,7 @@
   });
 
   function wobbleMoon(){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     var seq = [
       ["translate(-50%,-50%) scale(1.4,.82)", 0],
       ["translate(-50%,-50%) scale(.9,1.08)", 170],
@@ -346,74 +328,38 @@
     }
   }
 
-  function heartAt(cx, cy, delay, size, drift, rise){
-    setTimeout(function(){
-      var h = make("heart");
-      h.textContent = "♥";
-      h.style.left = (cx + (Math.random() - 0.5) * 150) + "px";
-      h.style.top = (cy + (Math.random() - 0.5) * 16) + "px";
-      h.style.fontSize = size + "px";
-      h.style.setProperty("--wx", drift + "px");
-      h.style.setProperty("--hy", rise + "px");
-      h.style.animationDuration = (2.8 + Math.random() * 1.2) + "s";
-      if (Math.random() < 0.3) h.style.color = "#ffb8d8";
-      if (Math.random() < 0.18) h.style.color = "#ffd6a0";
-      fx.appendChild(h);
-      setTimeout(function(){ if (h.parentNode) h.parentNode.removeChild(h); }, 4600);
-    }, delay);
+  /* Fifth splash opens the preloaded sky in-place: no navigation flash or old mini-hearts. */
+  var frame=document.getElementById('wishSky'),sceneReady=false,sceneRequested=false,sceneStarted=false,startSent=false,rippleReady=false,sceneTimer=null,readyTimer=null,attempt=0;
+  var reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  function preloadSky(){if(!frame.getAttribute('src'))frame.src='heart3d.html?v=constellation-20261202&embed=1';}
+  function showSceneError(){if(sceneStarted||!sceneRequested)return;tipText.textContent='星 空 还 在 路 上';document.getElementById('sceneRetry').hidden=false;}
+  function armReadyTimeout(){clearTimeout(readyTimer);var id=attempt;readyTimer=setTimeout(function(){if(id===attempt)showSceneError();},9000);}
+  function startSky(){
+    if(!sceneRequested||!sceneReady||!rippleReady||sceneStarted||startSent||document.hidden)return;
+    startSent=true;frame.contentWindow.postMessage({type:'wish-heart-start'},location.protocol==='file:'?'*':location.origin);
+    sceneTimer=setTimeout(function(){if(!sceneStarted){startSent=false;tipText.textContent='星 空 还 在 路 上';document.getElementById('sceneRetry').hidden=false;}},6000);
   }
-
-  /* 五枚攒满：井口亮起来，一段爱心升上来 */
-  function bigWish(cx, cy){
-    var glow = make("glow");
-    glow.style.width = "270px";
-    glow.style.height = "150px";
-    glow.style.left = cx + "px";
-    glow.style.top = cy + "px";
-    fx.appendChild(glow);
-    setTimeout(function(){ if (glow.parentNode) glow.parentNode.removeChild(glow); }, 2600);
-
-    for (var i = 0; i < 18; i++){
-      heartAt(cx, cy, 100 + i * 95, 16 + Math.random() * 17,
-              (Math.random() - 0.5) * 190, 150 + Math.random() * 160);
+  addEventListener('message',function(e){
+    if(e.source!==frame.contentWindow||(location.protocol!=='file:'&&e.origin!==location.origin)||!e.data)return;
+    if(e.data.type==='wish-heart-error'){showSceneError();return;}
+    if(e.data.type==='wish-heart-ready'){sceneReady=true;startSky();}
+    if(e.data.type==='wish-heart-started'&&sceneRequested&&!sceneStarted){
+      sceneStarted=true;clearTimeout(sceneTimer);clearTimeout(readyTimer);document.getElementById('sceneRetry').hidden=true;
+      frame.removeAttribute('inert');frame.setAttribute('aria-hidden','false');
+      document.body.classList.add('scene-changing');document.body.dataset.scene='transition';
+      setTimeout(function(){document.body.dataset.scene='heart';document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
     }
-    for (var k = 0; k < 22; k++){
-      (function(k){
-        setTimeout(function(){
-          var s = make("drop");
-          s.style.left = (cx + (Math.random() - 0.5) * 120) + "px";
-          s.style.top = cy + "px";
-          s.style.setProperty("--dx", ((Math.random() - 0.5) * 60) + "px");
-          s.style.setProperty("--dy", (-40 - Math.random() * 90) + "px");
-          s.style.background = "rgba(255,232,180,.95)";
-          fx.appendChild(s);
-          setTimeout(function(){ if (s.parentNode) s.parentNode.removeChild(s); }, 1300);
-        }, k * 60);
-      })(k);
-    }
-
-    chimeSound();
+  });
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)startSky();});
+  document.getElementById('sceneRetry').addEventListener('click',function(){attempt++;clearTimeout(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;frame.src='heart3d.html?v=constellation-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
+  function openSky(){
+    if(sceneRequested)return;sceneRequested=true;document.body.dataset.scene='waiting';preloadSky();
+    chimeSound();tipText.textContent='愿 望 正 在 亮 起';
+    setTimeout(function(){rippleReady=true;startSky();},reduced.matches?80:650);
+    armReadyTimeout();
   }
-
-  /* 五枚攒满 → 心形升起来，停留一会儿再散掉 */
-  var heartInst = null, heartTimer = null;
-  function showHeart(){
-    var layer = document.getElementById("heartLayer");
-    var cvs = document.getElementById("heartCv");
-    if (!layer || !cvs || !window.DSHHeart) return;
-    layer.classList.add("on");
-    if (!heartInst){
-      heartInst = window.DSHHeart({ canvas: cvs, spin: 0.34, sway: 0.30, tilt: -0.18, n: 760 });
-    }
-    if (heartTimer) clearTimeout(heartTimer);
-    heartTimer = setTimeout(function(){
-      layer.classList.remove("on");
-      setTimeout(function(){
-        if (heartInst) heartInst.stop();
-        heartInst = null;
-      }, 1200);
-    }, 6800);
-  }
+  // Download/build before the fifth coin, but keep the animation clock parked at zero.
+  preloadSky();
 
   function updateTip(){
     if (thrown === 0){ tipText.textContent = "点 一 下 水 面"; }
@@ -458,10 +404,7 @@
 
       if (last){
         busy = true;
-        bigWish(cx, cy);
-        tipText.textContent = "愿 望 正 在 亮 起";
-        setTimeout(function(){ document.body.style.transition = "opacity 1s ease"; document.body.style.opacity = "0"; }, 900);
-        setTimeout(function(){ window.location.href = "heart3d.html"; }, 1950);
+        openSky();
       }
     }, 660);
   }
