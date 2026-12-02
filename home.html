@@ -55,6 +55,8 @@
         border:1px solid rgba(255,206,150,.28);backdrop-filter:blur(6px);
         box-shadow:0 6px 22px rgba(0,0,0,.42)}
   #list a:active{background:rgba(38,24,12,.9);border-color:rgba(255,214,160,.72)}
+  @media (orientation:portrait){#list{gap:1.2vh;padding-bottom:4vh}#list a,#list div{padding:.8em 0}}
+  .hot:focus-visible{outline:2px solid #ffdda6;outline-offset:3px}
   #list div{color:#a9b4c8;border-color:rgba(160,180,220,.2)}
 
   @media (orientation: portrait){
@@ -90,6 +92,7 @@
 <div id="wrap"><div id="box">
   <img src="img/scene-night.jpg" alt="夜市">
 
+  <a class="hot cake-entry" href="cake.html" aria-label="生日蛋糕，开始布置生日会" style="left:39%;top:34%;width:23%;height:43%"><span class="tag">生日蛋糕<i>·</i>一起过生日</span></a>
   <a class="hot" href="wish.html"  style="left:0.5%;top:71%;width:22%;height:23%">
     <span class="tag">许愿池<i>·</i>扔一枚硬币</span>
   </a>
@@ -108,6 +111,7 @@
     <a href="letter.html">写 给 你 的 信</a>
     <a href="game.html">星 星 小 游 戏</a>
     <div>还 在 布 置</div>
+    <a class="cake-entry" href="cake.html">生 日 蛋 糕 · 开 始 庆 祝</a>
   </nav>
 
   <div id="head">

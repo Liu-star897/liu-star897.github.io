@@ -13,7 +13,8 @@
 
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   #box{position:relative;width:min(100vw, calc(100vh * 16 / 9));
-       height:min(100vh, calc(100vw * 9 / 16));cursor:pointer}
+       height:min(100vh, calc(100vw * 9 / 16));cursor:pointer;touch-action:manipulation}
+  #box:focus-visible{outline:2px solid #f0cd92;outline-offset:-4px}
   #box > img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}
   #fx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
   #stage{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -23,7 +24,14 @@
         margin:-13px 0 0 -13px;left:0;top:0;opacity:0;
         background:radial-gradient(circle at 34% 28%,#fff6d0,#eec25c 55%,#8f5c15);
         box-shadow:0 0 16px rgba(255,206,120,1),0 0 5px rgba(255,255,255,.9);
-        transition:transform .62s cubic-bezier(.4,.02,.6,.98),opacity .62s}
+        animation:coinJourney 1.25s cubic-bezier(.4,.02,.6,.98) both}
+  @keyframes coinJourney{
+    0%{opacity:0;transform:translate(0,0) rotateY(0deg) scale(.8)}
+    18%{opacity:1;transform:translate(0,-34px) rotateY(0deg) scale(1)}
+    48%{opacity:1;transform:translate(0,-62px) rotateY(540deg) rotate(18deg)}
+    88%{opacity:1;transform:translate(var(--land-x),var(--land-y)) rotateY(900deg) scale(.45)}
+    100%{opacity:0;transform:translate(var(--land-x),var(--land-y)) rotateY(900deg) scale(.2)}
+  }
   .coin::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;
         margin:-4.5px 0 0 -4.5px;border-radius:50%;
         border:1.4px solid rgba(150,95,25,.55)}
@@ -71,11 +79,47 @@
 
   #tip{position:absolute;left:50%;bottom:3.2vh;transform:translateX(-50%);
        display:flex;align-items:center;gap:.85em;white-space:nowrap;z-index:3;
-       pointer-events:none;font-size:clamp(10px,1.05vw,13px);letter-spacing:.2em;
+       font:inherit;font-size:clamp(12px,1.05vw,14px);letter-spacing:.12em;cursor:pointer;touch-action:manipulation;min-height:48px;max-width:calc(100vw - 32px);
        color:#e6d3ac;padding:.62em 1.25em;border-radius:999px;
        background:rgba(6,9,18,.58);border:1px solid rgba(255,206,150,.2);
        backdrop-filter:blur(3px);text-shadow:0 1px 10px rgba(0,0,0,.9);
        transition:color .4s,border-color .4s}
+  #tiptext{white-space:normal;line-height:1.7}
+  #tip:focus-visible{outline:2px solid #ffe2a8;outline-offset:4px}
+  #tip[aria-disabled="true"]{cursor:default}
+  #dots{flex-shrink:0}
+  body.ritual-complete .lan.on{animation:lampAnswer 1.5s ease-in-out 2}
+  @keyframes lampAnswer{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}}
+  .waterlight{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff1c9;box-shadow:0 0 9px #ffe2a8;animation:waterRise 2.4s ease-out both}
+  @keyframes waterRise{0%{opacity:0;transform:translateY(0)}25%{opacity:.8}100%{opacity:0;transform:translateY(-90px)}}
+  @media(max-width:600px){#head{padding-top:78px}#head p{font-size:11px;line-height:1.8;letter-spacing:.08em}#tip{bottom:max(80px,calc(env(safe-area-inset-bottom) + 64px));width:calc(100vw - 40px);justify-content:center;padding:10px 14px}#head h1{font-size:25px}}
+  @media(max-height:500px){#head{padding-top:12px}#head p{margin-top:4px}#tip{bottom:12px}}
+  @media(max-width:900px) and (max-height:500px){#tip{left:max(16px,env(safe-area-inset-left));right:max(180px,calc(env(safe-area-inset-right) + 162px));width:auto;max-width:none;transform:none;justify-content:center}}
+  /* Firework sparks gather into the actual glyphs; accessible DOM text is the crisp final frame. */
+  #wishCelebration{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;--wish-color:#ffe0a3}
+  #wishShade{position:absolute;left:50%;top:39%;width:min(960px,112vw);height:52%;transform:translate(-50%,-50%);background:transparent;opacity:0;transition:opacity .3s}
+  #wishCelebration[data-active="true"] #wishShade{opacity:1}
+  #wishBlessing{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(760px,calc(100% - 48px));text-align:center;color:#fff8ed;opacity:0;visibility:hidden;text-shadow:0 2px 12px #020613,0 0 30px #020613}
+  #wishBlessing[data-visible="true"]{opacity:1;visibility:visible}
+  #wishTheme{font-size:clamp(46px,5.6vw,72px);font-weight:500;line-height:1.3;letter-spacing:.16em;padding-left:.16em;color:var(--wish-color);text-shadow:0 2px 16px #020613,0 0 28px color-mix(in srgb,var(--wish-color) 30%,transparent)}
+  #wishSentence{margin:16px auto 0;max-width:27em;font-size:clamp(26px,2.7vw,34px);line-height:1.65;letter-spacing:.045em;text-wrap:balance;overflow-wrap:anywhere}
+  .wish-lettering{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #wishFireworks{position:absolute;inset:0;overflow:hidden}
+  .wish-beam{position:absolute;left:var(--source-x);top:var(--source-y);width:4px;height:44px;border-radius:50%;background:linear-gradient(transparent,var(--wish-color));box-shadow:0 0 16px var(--wish-color);animation:wishAscend .65s ease-out both}
+  @keyframes wishAscend{0%{opacity:0;transform:translate(-50%,-15%)}20%{opacity:.65}100%{opacity:0;top:39%;transform:translate(-50%,-100%) scaleY(.5)}}
+  .wish-burst{position:absolute;left:50%;top:39%;width:1px;height:1px;color:var(--wish-color)}
+  .wish-spark{position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;opacity:0;animation:wishBloom 1.5s cubic-bezier(.16,.62,.28,1) both;animation-delay:var(--delay)}
+  @keyframes wishBloom{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.8}55%{opacity:.55}100%{opacity:0;transform:translate(var(--spark-x),var(--spark-y)) scale(.3)}}
+  .wish-burst[data-shape="petal"] .wish-spark{width:5px;height:8px;border-radius:70% 30%}
+  .wish-burst[data-shape="twin"] .wish-spark{width:5px;height:3px}
+  .wish-burst[data-shape="star"] .wish-spark{border-radius:0;transform:rotate(45deg)}
+  .wish-halo{position:absolute;left:50%;top:39%;width:min(46vw,400px);height:min(38vh,240px);border:1px solid currentColor;border-radius:50%;color:var(--wish-color);opacity:0;animation:wishHalo 1.6s ease-out both}
+  @keyframes wishHalo{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}25%{opacity:.38}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2)}}
+  body.effects-paused #wishCelebration *,body.effects-paused #fx *,body.effects-paused #stage *{animation-play-state:paused!important}
+  #back,#sceneRetry{min-height:48px;display:inline-flex;align-items:center;justify-content:center}
+  body.scene-changing #wishCelebration{visibility:hidden}
+  @media(max-width:600px) and (min-height:501px){#wishBlessing{top:27%;width:calc(100% - 36px)}#wishTheme{font-size:clamp(40px,11.8vw,52px)}#wishSentence{font-size:clamp(23px,6.4vw,28px);max-width:14em;margin-top:18px;line-height:1.65}#wishShade{top:39%;height:52%}}
+  @media(max-height:500px){#head{padding:10px 120px 16px}#head h1{font-size:22px}#head p{font-size:11px;line-height:1.5;margin-top:3px}#wishBlessing{top:28%;width:min(740px,calc(100% - 72px))}#wishTheme{font-size:clamp(46px,6.2vw,52px);line-height:1.2}#wishSentence{font-size:clamp(26px,3.55vw,30px);line-height:1.5;margin-top:12px;max-width:23em}#wishShade{height:72%;top:43%}}
   /* 井底沉着的硬币 */
   .bcoin{position:absolute;width:15px;height:15px;border-radius:50%;
         transform:translate(-50%,-50%) scale(.3);opacity:0;
@@ -90,7 +134,7 @@
       background:radial-gradient(circle,rgba(255,242,200,.95),rgba(255,208,140,.42) 46%,rgba(255,190,110,0) 74%);
       transition:opacity .9s ease,transform .9s ease;filter:blur(1px)}
   .lan.on{opacity:1;transform:translate(-50%,-50%) scale(1);
-      animation:lanPulse 3s ease-in-out infinite}
+      animation:lanPulse 3s ease-in-out 2}
   @keyframes lanPulse{
     0%,100%{ transform:translate(-50%,-50%) scale(1) }
     50%{ transform:translate(-50%,-50%) scale(1.14) }
@@ -101,7 +145,7 @@
       transform:translate(-50%,-50%);pointer-events:none;
       background:radial-gradient(ellipse,rgba(226,240,255,.46),rgba(198,218,255,.14) 54%,rgba(190,210,255,0) 78%);
       filter:blur(2.5px);transition:transform .2s ease;
-      animation:moonBreath 6.5s ease-in-out infinite}
+      animation:moonBreath 6.5s ease-in-out 2}
   @keyframes moonBreath{
     0%,100%{ opacity:.62 }
     50%{ opacity:.9 }
@@ -118,11 +162,13 @@
   body.scene-changing #stage{animation:none}body.scene-changing .lan,body.scene-changing #moon{animation-play-state:paused}
   #sceneRetry{position:fixed;bottom:10%;left:50%;transform:translateX(-50%);z-index:8;padding:12px 20px;color:#f9dded;background:#17122c;border:1px solid #e7acd166;border-radius:24px;cursor:pointer}
   [hidden]{display:none!important}
-  @media(prefers-reduced-motion:reduce){body{animation:none}#wishSky,#wrap,#head,#tip,#back{transition:none}.ripple,.flash,.drop,.lan,#moon{animation:none}.coin{transition-duration:.1s}#moon,.bcoin,.lan,.dot{transition:none}}
+  @media(prefers-reduced-motion:reduce){body{animation:none}#wishSky,#wrap,#head,#tip,#back{transition:none}.ripple,.flash,.drop,.lan,#moon,.waterlight,body.ritual-complete .lan.on{animation:none}.flash,.drop,.waterlight{display:none}.ripple{opacity:.45}.coin{animation:coinStill 1.25s linear both}#moon,.bcoin,.lan,.dot{transition:none}}
+  @media(prefers-reduced-motion:reduce){#wishShade{transition:none}.wish-beam{animation:none;opacity:.25;height:28px}.wish-spark{display:none}.wish-halo{animation:none;opacity:.3;transform:translate(-50%,-50%)}#wishCelebration *{transition:none}}
+  @keyframes coinStill{0%,100%{opacity:0}20%,80%{opacity:1}}
 </style>
 </head>
 <body>
-<div id="wrap"><div id="box">
+<div id="wrap"><div id="box" role="button" tabindex="0" aria-describedby="tiptext" aria-label="投下第一枚硬币：快乐">
   <img src="img/wish.jpg" alt="许愿池">
   <div id="fx"></div>
   <div id="stage"></div>
@@ -130,11 +176,18 @@
 
 <div id="head">
   <h1>许 个 愿</h1>
-  <p>扔五枚硬币进去</p>
+  <p>快乐 · 勇气 · 陪伴 · 未来 · 私密心愿<br>五枚硬币，慢慢许愿。不必写下，心里想就好。</p>
 </div>
 
+<div id="wishCelebration" data-active="false" data-particles="0" aria-hidden="false">
+  <div id="wishShade" aria-hidden="true"></div>
+  <div id="wishFireworks" aria-hidden="true"></div>
+  <section id="wishBlessing" role="status" aria-live="polite" aria-atomic="true" data-visible="false" aria-hidden="true">
+    <h2 id="wishTheme"></h2><p id="wishSentence"></p>
+  </section>
+</div>
 <a id="back" href="home.html">← 回夜市</a>
-<div id="tip"><span id="tiptext" role="status" aria-live="polite">点 一 下 水 面</span><span id="dots"></span></div>
+<button id="tip" type="button" aria-label="投下第一枚硬币：快乐"><span id="tiptext" role="status" aria-live="polite" aria-atomic="true">第一枚 · 快乐 · 点一下水面</span><span id="dots" aria-hidden="true"></span></button>
 
 
 <iframe id="wishSky" title="愿望星空" aria-hidden="true" inert tabindex="-1"></iframe>
@@ -152,6 +205,136 @@
   var thrown = 0;
   var pending = 0;
   var busy = false;
+  var MEANINGS = ["快乐", "勇气", "陪伴", "未来", "私密心愿"];
+  var BLESSINGS = ["愿快乐常常来找你。", "愿你有勇气，走向心之所向。", "愿你身旁，总有温柔的陪伴。", "愿未来的日子，藏着新的惊喜。", "只属于你的心愿，水面会替你珍藏。"];
+  // Preserve the original flight/bloom pace: crisp DOM copy at 4400ms.
+  // Only rearm the first four coins 500ms after that scheduled reveal; reading never times out.
+  // Early readable fallbacks (reduced motion/canvas/font/resize) keep this full phase clock.
+  // The fifth blessing still gets its full 3000ms before the automatic sky transition.
+  var FLIGHT = 1250, RIPPLE = 600, ASCENT = 650, BLOOM = 450, FORMATION = 1350, LETTER_SETTLE = 100, REARM_DELAY = 500, BLESSING_HOLD = 3000, FINAL_ANSWER = 1000;
+  var coinToken=0;
+  var celebration=document.getElementById("wishCelebration"),fireworks=document.getElementById("wishFireworks"),blessing=document.getElementById("wishBlessing");
+  var theme=document.getElementById("wishTheme"),sentence=document.getElementById("wishSentence");
+  var COLORS=["#ffe0a3","#ffc2a9","#bfe5e3","#c7c9ff","#f3c8e2"],SHAPES=["round","petal","twin","fan","star"];
+  var effectTimers=new Set(),letterRAF=0,letterToken=0,letterIndex=-1;
+  var MAX_LETTER_PARTICLES=3200,MAX_LETTER_FRAMES=360;
+  function later(fn, ms){var id=attempt,timer=setTimeout(function(){effectTimers.delete(timer);if(id===attempt)fn();},ms);effectTimers.add(timer);return timer;}
+  function clearEffects(){
+    letterToken++;if(letterRAF){cancelAnimationFrame(letterRAF);letterRAF=0;}
+    fireworks.textContent="";celebration.dataset.particles="0";celebration.dataset.lettering="idle";celebration.dataset.letterProgress="0";
+  }
+  function hideBlessing(){letterIndex=-1;blessing.dataset.visible="false";blessing.setAttribute("aria-hidden","true");celebration.dataset.active="false";clearEffects();}
+  function cancelEffects(){effectTimers.forEach(function(timer){clearTimeout(timer);});effectTimers.clear();hideBlessing();fx.textContent="";}
+  function riseWish(index){
+    celebration.dataset.active="true";celebration.dataset.wish=String(index+1);celebration.dataset.shape=SHAPES[index];
+    celebration.style.setProperty("--wish-color",COLORS[index]);
+    var rect=box.getBoundingClientRect();
+    celebration.style.setProperty("--source-x",(rect.left+box.clientWidth*CX)+"px");celebration.style.setProperty("--source-y",(rect.top+box.clientHeight*CY)+"px");
+    if(document.hidden||reduced.matches)return;
+    var beam=make("wish-beam");fireworks.appendChild(beam);
+    later(function(){if(beam.parentNode)beam.parentNode.removeChild(beam);},ASCENT);
+  }
+  function setBlessingCopy(index){theme.textContent=MEANINGS[index];sentence.textContent=BLESSINGS[index];}
+  function revealBlessing(index){
+    setBlessingCopy(index);blessing.dataset.visible="true";blessing.setAttribute("aria-hidden","false");
+  }
+  function letteringClock(){return performance.now();}
+  function bloomWish(index){
+    clearEffects();letterIndex=index;setBlessingCopy(index);
+    if(document.hidden||reduced.matches){revealBlessing(index);return;}
+    var token=letterToken,begin=letteringClock();
+    function fallback(){if(token!==letterToken)return;clearEffects();celebration.dataset.lettering="fallback";revealBlessing(index);}
+    function start(){
+      if(token!==letterToken||document.hidden||reduced.matches)return;
+      // Never start a late font promise across the current handoff window.
+      if(letteringClock()-begin>100){fallback();return;}
+      try{
+        var rect=celebration.getBoundingClientRect(),w=Math.round(rect.width),h=Math.round(rect.height);
+        if(!w||!h||!document.createRange||typeof getComputedStyle!=="function"){fallback();return;}
+        var sample=document.createElement("canvas"),sc=sample.getContext("2d",{willReadFrequently:true});
+        var canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+        if(!sc||!ctx){fallback();return;}
+        // Sampling is in CSS pixels; display DPR is clamped, and huge viewports fall back without allocating.
+        if(w>2000||h>1400){fallback();return;}
+        sample.width=w;sample.height=h;sc.fillStyle="#fff";sc.textBaseline="alphabetic";var glyphs=[];
+        [theme,sentence].forEach(function(el){
+          var css=getComputedStyle(el),node=el.firstChild;
+          if(!node)throw new Error("missing blessing text");
+          sc.font=css.fontWeight+" "+css.fontSize+" "+css.fontFamily;
+          for(var j=0;j<node.length;j++){
+            var range=document.createRange();range.setStart(node,j);range.setEnd(node,j+1);
+            var glyph=range.getBoundingClientRect(),char=node.textContent.charAt(j),metrics=sc.measureText(char);
+            var ascent=metrics.actualBoundingBoxAscent||parseFloat(css.fontSize)*.8;
+            var descent=metrics.actualBoundingBoxDescent||parseFloat(css.fontSize)*.2;
+            sc.fillText(char,glyph.left-rect.left+(glyph.width-metrics.width)/2,glyph.top-rect.top+(glyph.height-ascent-descent)/2+ascent);
+            glyphs.push({id:glyphs.length,left:Math.max(0,Math.floor(glyph.left-rect.left)),top:Math.max(0,Math.floor(glyph.top-rect.top)),right:Math.min(w,Math.ceil(glyph.left-rect.left+glyph.width)),bottom:Math.min(h,Math.ceil(glyph.top-rect.top+glyph.height))});
+          }
+        });
+        var pixels=sc.getImageData(0,0,w,h).data,points=[],groups=[],total=0;
+        // Allocate to each actual Range glyph, not one viewport-anchored grid: thin strokes
+        // and punctuation must survive even when a long sentence uses the particle budget.
+        glyphs.forEach(function(g){
+          var group=[];
+          for(var y=g.top;y<g.bottom;y++)for(var x=g.left;x<g.right;x++)if(pixels[(y*w+x)*4+3]>100)group.push({x:x,y:y,glyph:g.id});
+          if(group.length){groups.push(group);total+=group.length;}
+        });
+        var remaining=MAX_LETTER_PARTICLES;
+        groups.forEach(function(group,n){
+          var quota=Math.min(group.length,Math.max(1,Math.floor(remaining*group.length/total)));
+          quota=Math.min(quota,remaining-(groups.length-n-1));
+          for(var j=0;j<quota;j++)points.push(group[Math.floor((j+.5)*group.length/quota)]);
+          remaining-=quota;total-=group.length;
+        });
+        // Raster order is scanline-correlated. Decouple target order from the fourth
+        // fan's repeating angle/radius so it cannot drag entire text rows as bands.
+        var seed=0x51f15e+index;
+        for(var k=points.length-1;k>0;k--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;var swap=seed%(k+1),point=points[k];points[k]=points[swap];points[swap]=point;}
+        celebration.dataset.glyphs=String(groups.length);
+        if(!points.length){fallback();return;}
+        var dpr=Math.max(1,Math.min(2,Number(window.devicePixelRatio)||1));
+        canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.id="wishLettering";canvas.className="wish-lettering";canvas.setAttribute("aria-hidden","true");
+        ctx.setTransform(dpr,0,0,dpr,0,0);fireworks.appendChild(canvas);
+        celebration.dataset.particles=String(points.length);celebration.dataset.lettering="burst";
+        var cx=w*.5,cy=h*.39,themeBottom=theme.getBoundingClientRect().bottom-rect.top;
+        points.forEach(function(p,n){
+          var a=n*2.3999632297,r=65+(n%97)/97*Math.min(w*.32,h*.37);
+          if(index===1)r*=1+.18*Math.cos(a*5);
+          if(index===3)a=Math.PI+(n%101)/100*Math.PI;
+          if(index===4)r*=n%2?.65:1.15;
+          p.bx=cx+Math.cos(a)*r*(index===2?1.25:1);p.by=cy+Math.sin(a)*r*.7;
+          p.color=p.y<=themeBottom?COLORS[index]:"#fff8ed";
+        });
+        var frames=0,startAt=letteringClock();
+        function draw(){
+          letterRAF=0;if(token!==letterToken)return;
+          if(document.hidden||reduced.matches){fallback();return;}
+          var elapsed=letteringClock()-startAt;
+          if(elapsed>=BLOOM+FORMATION+LETTER_SETTLE||++frames>MAX_LETTER_FRAMES){fallback();return;}
+          var burst=Math.min(1,elapsed/BLOOM),gather=Math.max(0,Math.min(1,(elapsed-BLOOM)/FORMATION));
+          var spread=1-Math.pow(1-burst,3),ease=1-Math.pow(1-gather,3);
+          celebration.dataset.letterProgress=String(Math.round(gather*1000)/1000);
+          ctx.clearRect(0,0,w,h);ctx.globalAlpha=.95;ctx.shadowBlur=3;
+          points.forEach(function(p){
+            var bx=cx+(p.bx-cx)*spread,by=cy+(p.by-cy)*spread;
+            var px=bx+(p.x-bx)*ease,py=by+(p.y-by)*ease;
+            ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(px,py,gather>.85?1.15:1.5,0,Math.PI*2);ctx.fill();
+          });
+          celebration.dataset.lettering=elapsed<BLOOM?"burst":gather<1?"formation":"settled";
+          letterRAF=requestAnimationFrame(draw);
+        }
+        draw();
+      }catch(e){fallback();}
+    }
+    if(document.fonts&&document.fonts.status!=="loaded"){
+      celebration.dataset.lettering="fonts";
+      var waiting=true;document.fonts.ready.then(function(){if(!waiting)return;waiting=false;start();},fallback);
+      later(function(){if(waiting){waiting=false;fallback();}},100);
+    }else start();
+  }
+  function setAvailable(available){
+    box.setAttribute("aria-disabled", available ? "false" : "true");
+    tip.setAttribute("aria-disabled", available ? "false" : "true");
+  }
 
   /* 廊架上的五个暖光点（三颗星灯 + 两盏地灯） */
   var LANT = [[33.0, 49.3], [39.8, 49.6], [58.4, 48.8], [28.5, 90.2], [74.8, 90.4]];
@@ -194,7 +377,7 @@
       ["translate(-50%,-50%) scale(1)", 540]
     ];
     seq.forEach(function(s){
-      setTimeout(function(){ moonEl.style.transform = s[0]; }, s[1]);
+      later(function(){ moonEl.style.transform = s[0]; }, s[1]);
     });
   }
 
@@ -205,6 +388,8 @@
   }
 
   function resetLamps(){
+    document.body.classList.remove("ritual-complete");
+    cancelEffects();moonEl.style.transform = "";
     lantEls.forEach(function(el){ el.classList.remove("on"); });
     coinEls.forEach(function(el){ el.classList.remove("on"); });
   }
@@ -293,12 +478,12 @@
     flash.style.left = cx + "px";
     flash.style.top = cy + "px";
     fx.appendChild(flash);
-    setTimeout(function(){ if (flash.parentNode) flash.parentNode.removeChild(flash); }, 600);
+    later(function(){ if (flash.parentNode) flash.parentNode.removeChild(flash); }, 600);
 
     var rings = strong ? 4 : 3;
     for (var i = 0; i < rings; i++){
       (function(i){
-        setTimeout(function(){
+        later(function(){
           var r = make("ripple");
           var size = (strong ? 70 : 54) + i * (strong ? 52 : 40);
           r.style.width = size + "px";
@@ -306,7 +491,7 @@
           r.style.left = (cx + (Math.random() - 0.5) * 8) + "px";
           r.style.top = (cy + (Math.random() - 0.5) * 4) + "px";
           fx.appendChild(r);
-          setTimeout(function(){ if (r.parentNode) r.parentNode.removeChild(r); }, 2000);
+          later(function(){ if (r.parentNode) r.parentNode.removeChild(r); }, 2000);
         }, i * 170);
       })(i);
     }
@@ -324,7 +509,7 @@
         var sz = 2.6 + Math.random() * 2.6;
         s.style.width = sz + "px"; s.style.height = sz + "px";
         fx.appendChild(s);
-        setTimeout(function(){ if (s.parentNode) s.parentNode.removeChild(s); }, 1200);
+        later(function(){ if (s.parentNode) s.parentNode.removeChild(s); }, 1200);
       })(k);
     }
   }
@@ -338,88 +523,119 @@
   function startSky(){
     if(!sceneRequested||!sceneReady||!rippleReady||sceneStarted||startSent||document.hidden)return;
     startSent=true;frame.contentWindow.postMessage({type:'wish-heart-start'},location.protocol==='file:'?'*':location.origin);
-    sceneTimer=setTimeout(function(){if(!sceneStarted){startSent=false;tipText.textContent='星 空 还 在 路 上';document.getElementById('sceneRetry').hidden=false;}},6000);
+    sceneTimer=later(function(){if(!sceneStarted){startSent=false;tipText.textContent='星 空 还 在 路 上';document.getElementById('sceneRetry').hidden=false;}},6000);
   }
   addEventListener('message',function(e){
     if(e.source!==frame.contentWindow||(location.protocol!=='file:'&&e.origin!==location.origin)||!e.data)return;
     if(e.data.type==='wish-heart-back'&&sceneStarted){
       clearTimeout(sceneTimer);clearTimeout(readyTimer);sceneRequested=false;sceneStarted=false;startSent=false;rippleReady=false;attempt++;
-      thrown=0;pending=0;busy=false;resetLamps();updateTip();document.getElementById('wrap').hidden=false;for(const id of ['head','tip','back'])document.getElementById(id).hidden=false;
+      thrown=0;pending=0;busy=false;resetLamps();updateTip();document.getElementById('sceneRetry').hidden=true;document.getElementById('wrap').hidden=false;for(const id of ['head','tip','back'])document.getElementById(id).hidden=false;
       document.body.classList.remove('scene-changing');document.body.dataset.scene='pool';frame.setAttribute('inert','');frame.setAttribute('aria-hidden','true');
       frame.contentWindow.postMessage({type:'wish-heart-stop'},location.protocol==='file:'?'*':location.origin);document.getElementById('back').focus();return;
     }
     if(e.data.type==='wish-heart-error'){showSceneError();return;}
     if(e.data.type==='wish-heart-ready'){sceneReady=true;startSky();}
-    if(e.data.type==='wish-heart-started'&&sceneRequested&&!sceneStarted){
+    if(e.data.type==='wish-heart-started'&&sceneRequested&&startSent&&rippleReady&&!sceneStarted){
       sceneStarted=true;clearTimeout(sceneTimer);clearTimeout(readyTimer);document.getElementById('sceneRetry').hidden=true;
       frame.removeAttribute('inert');frame.setAttribute('aria-hidden','false');
       document.body.classList.add('scene-changing');document.body.dataset.scene='transition';
       var sceneAttempt=attempt;setTimeout(function(){if(!sceneStarted||sceneAttempt!==attempt)return;document.body.dataset.scene='heart';document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
     }
   });
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)startSky();});
-  document.getElementById('sceneRetry').addEventListener('click',function(){attempt++;clearTimeout(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;frame.src='heart3d.html?v=constellation-music-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
+  function stopLetteringReadable(){var active=celebration.dataset.active==='true'&&letterIndex>=0;clearEffects();if(active)revealBlessing(letterIndex);}
+  document.addEventListener('visibilitychange',function(){if(document.hidden){document.body.classList.add('effects-paused');stopLetteringReadable();}else{document.body.classList.remove('effects-paused');startSky();}});
+  addEventListener('resize',stopLetteringReadable);
+  if(reduced.addEventListener)reduced.addEventListener('change',function(){if(reduced.matches)stopLetteringReadable();});
+  addEventListener('pagehide',function(){attempt++;clearTimeout(sceneTimer);clearTimeout(readyTimer);cancelEffects();});
+  document.getElementById('sceneRetry').addEventListener('click',function(){if(!sceneRequested||sceneStarted)return;attempt++;cancelEffects();clearTimeout(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;rippleReady=true;frame.src='heart3d.html?v=constellation-music-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
   function openSky(){
     if(sceneRequested)return;sceneRequested=true;document.body.dataset.scene='waiting';preloadSky();
-    chimeSound();tipText.textContent='愿 望 正 在 亮 起';
-    setTimeout(function(){rippleReady=true;startSky();},reduced.matches?80:650);
+    tipText.textContent='愿望已收下 · 让星空替你珍藏';
+    later(function(){rippleReady=true;startSky();},reduced.matches?80:650);
     armReadyTimeout();
   }
   // Download/build before the fifth coin, but keep the animation clock parked at zero.
   preloadSky();
 
   function updateTip(){
-    if (thrown === 0){ tipText.textContent = "点 一 下 水 面"; }
-    else if (thrown >= NEED){ tipText.textContent = "愿 望 已 收 下"; }
-    else { tipText.textContent = "还 差 " + (NEED - thrown) + " 枚"; }
+    var label = thrown >= NEED ? "愿望已收下" : "第 " + (thrown + 1) + " 枚 / 5";
+    tipText.textContent = label + (thrown < NEED ? " · 点水面或这里投下" : "");
+    var accessible=thrown < NEED ? "投下"+label+"："+MEANINGS[thrown] : label;
+    box.setAttribute("aria-label", accessible);tip.setAttribute("aria-label", accessible);
+    document.body.dataset.ritual = thrown >= NEED ? "collected" : "ready";
+    setAvailable(!busy && thrown < NEED);
     for (var i = 0; i < NEED; i++){
       if (i < thrown) dots[i].classList.add("on");
       else dots[i].classList.remove("on");
     }
   }
 
+  function answerTogether(cx, cy){
+    document.body.classList.add("ritual-complete");chimeSound();
+    if(reduced.matches)return;
+    for(var i=0;i<9;i++){
+      var glint=make("waterlight");glint.style.left=(cx+(i-4)*13)+"px";glint.style.top=(cy+(i%3)*5)+"px";glint.style.animationDelay=(i*.09)+"s";fx.appendChild(glint);
+      (function(el){later(function(){if(el.parentNode)el.parentNode.removeChild(el);},3300);})(glint);
+    }
+  }
+
   function throwCoin(px, py){
-    if (busy || thrown + pending >= NEED) return;
-    pending++;
-    var w = box.clientWidth, h = box.clientHeight;
-    var cx = w * CX, cy = h * CY;
-
-    var coin = make("coin");
-    coin.style.left = px + "px";
-    coin.style.top = py + "px";
+    if (busy || pending || sceneRequested || thrown >= NEED) return;
+    busy=true;pending=1;setAvailable(false);audio();
+    var thisCoin=++coinToken;
+    var index=thrown, w=box.clientWidth, h=box.clientHeight;
+    var cx=w*CX, cy=h*CY;
+    px=Math.max(18,Math.min(w-18,px));py=Math.max(70,Math.min(h-20,py));
+    var coin=make("coin");
+    coin.style.left=px+"px";coin.style.top=py+"px";
+    coin.style.setProperty("--land-x",(cx-px)+"px");coin.style.setProperty("--land-y",(cy-py)+"px");
     fx.appendChild(coin);
-
-    requestAnimationFrame(function(){
-      requestAnimationFrame(function(){
-        coin.style.opacity = "1";
-        coin.style.transform = "translate(" + (cx - px) + "px," + (cy - py) + "px) scale(.5) rotate(220deg)";
-      });
-    });
-
-    setTimeout(function(){
-      if (coin.parentNode) coin.parentNode.removeChild(coin);
-
-      pending--;
-      thrown++;
-      if (thrown > NEED) thrown = NEED;
-      updateTip();
-      lightUp(thrown);
-
-      var last = (thrown >= NEED);
-      splash(cx, cy, last);
-      splashSound(last);
-
-      if (last){
-        busy = true;
-        openSky();
-      }
-    }, 660);
+    var progress="第 "+(index+1)+" 枚 / 5 · ";
+    document.body.dataset.ritual="lift";tipText.textContent=progress+"轻轻浮起";
+    later(function(){document.body.dataset.ritual="turn";tipText.textContent=progress+"在心里许个愿";},320);
+    later(function(){
+      if(coin.parentNode)coin.parentNode.removeChild(coin);
+      pending=0;thrown++;document.body.dataset.ritual="ripple";
+      tipText.textContent=progress+"听一听水波";
+      splash(cx,cy,index===NEED-1);splashSound(index===NEED-1);
+      later(function(){
+        document.body.dataset.ritual="ascent";tipText.textContent=progress+"水光正在升起";riseWish(index);
+        later(function(){
+          hideBlessing();document.body.dataset.ritual="bloom";tipText.textContent=progress+"让微光绽开";bloomWish(index);
+          celebration.dataset.active="true";
+          later(function(){
+            clearEffects();document.body.dataset.ritual="blessing";lightUp(thrown);dots[index].classList.add("on");revealBlessing(index);
+            if(index===NEED-1){
+              tipText.textContent=progress+"慢慢读，星空会在片刻后打开";
+              later(function(){
+                if(thisCoin!==coinToken)return;
+                document.body.dataset.ritual="answer";tipText.textContent="第 5 枚 / 5 · 五盏灯，回应你的心愿";answerTogether(cx,cy);
+                later(function(){if(thisCoin!==coinToken)return;hideBlessing();document.body.dataset.ritual="collected";openSky();},FINAL_ANSWER);
+              },BLESSING_HOLD);
+            }else{
+              tipText.textContent=progress+"慢慢读 · 片刻后可投下一枚";
+              later(function(){
+                if(thisCoin!==coinToken)return;
+                busy=false;updateTip();document.body.dataset.ritual="blessing";
+                tipText.textContent=progress+"慢慢读 · 准备好再投下一枚";
+              },REARM_DELAY);
+            }
+          },BLOOM+FORMATION+LETTER_SETTLE);
+          later(function(){if(document.body.dataset.ritual==="bloom"){document.body.dataset.ritual="formation";tipText.textContent=progress+"让光点聚成祝福";}},BLOOM);
+        },ASCENT);
+      },RIPPLE);
+    },FLIGHT);
   }
 
   box.addEventListener("click", function(e){
     var rect = box.getBoundingClientRect();
-    throwCoin(e.clientX - rect.left, e.clientY - rect.top);
+    throwCoin(e.detail===0 ? box.clientWidth*CX : e.clientX-rect.left, e.detail===0 ? box.clientHeight*.52 : e.clientY-rect.top);
   });
+  box.addEventListener("keydown",function(e){
+    if(e.key!=="Enter" && e.key!==" ")return;
+    e.preventDefault();if(!e.repeat)throwCoin(box.clientWidth*CX,box.clientHeight*.52);
+  });
+  tip.addEventListener("click",function(){throwCoin(box.clientWidth*CX,box.clientHeight*.52);});
 
 
   updateTip();

@@ -1028,7 +1028,7 @@ var CONFIG = {
   }
 
   /* 许愿页里的爱心仍在同一个 iframe 内；关掉场景音乐也不接回主会场音乐。 */
-  function hallScenePath(path){ return /(?:^|\/)(?:game|wish)\.html$/.test(path); }
+  function hallScenePath(path){ return /(?:^|\/)(?:game|wish|cake)\.html$/.test(path); }
   function hallIframeInScene(){
     try {
       var h = document.getElementById("hall");
@@ -1040,7 +1040,7 @@ var CONFIG = {
     if (!hall || e.origin !== window.location.origin || e.source !== hall.contentWindow) return;
     var d = e.data;
     if (!d || typeof d !== "object") return;
-    var state = "dshWishBgm" in d ? d.dshWishBgm : d.dshGameBgm;
+    var state = "dshWishBgm" in d ? d.dshWishBgm : "dshCakeBgm" in d ? d.dshCakeBgm : d.dshGameBgm;
     if (state !== "on" && state !== "off") return;
     if (state === "on") hallDuck();
     else if (!hallIframeInScene()) hallUnduck();
