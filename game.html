@@ -204,7 +204,7 @@ var mobImgs = {
 /* ---------- 生成整条路：由一块块有高差的地形拼起来 ---------- */
 function genWorld(){
   var O = { segs: [], spikes: [], gears: [], plats: [], coins: [], cps: [], enemies: [], items: [], seas: [], sky: [],
-            ceil: [], hangs: [], airs: [], end: LEN, endY: FLOOR };
+            ceil: [], hangs: [], airs: [], sections: [], end: LEN, endY: FLOOR };
   var x = 0, y = FLOOR, i = 1;
   var lastT = -1;
   var POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 15, 16, 16, 17, 17];
@@ -213,7 +213,11 @@ function genWorld(){
 
   function pickT(){
     var avail = [];
-    for (var k = 0; k < POOL.length; k++) if (POOL[k] !== lastT) avail.push(POOL[k]);
+    for (var k = 0; k < POOL.length; k++){
+      var next = POOL[k], launch = [5, 12, 17];
+      if (next === lastT || (lastT === 15 && launch.indexOf(next) >= 0) || (next === 15 && launch.indexOf(lastT) >= 0)) continue;
+      avail.push(next);
+    }
     if (!avail.length) avail = POOL.slice();
     var idx = Math.floor(Math.random() * avail.length);
     lastT = avail[idx];
@@ -448,7 +452,7 @@ function genWorld(){
       O.ceil.push({ x0: x + 30, x1: x + w - 30, y: y - 195 });
       O.spikes.push({ x: x + 420, n: 2 });
       O.spikes.push({ x: x + 760, n: 2 });
-      foe(x + 300, y, 60, "armor");
+      /* Keep a single-jump lane under the ceiling; no armored enemy here. */
       arc(x + 200, 3, 90, y);
       cn(x + 640, y - 60);
 
@@ -458,9 +462,7 @@ function genWorld(){
       sg(x, x + w, y);
       O.airs.push({ x0: x + 260, x1: x + w - 220, y: y - 118, r: 16, sp: 1.15, ph: i * 1.7 });
       O.airs.push({ x0: x + 380, x1: x + w - 300, y: y - 196, r: 13, sp: 0.85, ph: i * 2.3 + 1.1 });
-      O.gears.push({ x: x + 560, y: y - 34, r: 18, span: 0, sp: 0, ph: i });
-      foe(x + 980, y, 70, "hop");
-      O.spikes.push({ x: x + 860, n: 2 });
+      /* Air gears challenge high jumps; the ground lane stays clear. */
       cn(x + 300, y - 74);
       cn(x + 720, y - 74);
       cn(x + 720, y - 152);
@@ -542,7 +544,10 @@ function genWorld(){
     if (i % 11 === 6) putItem("star", 770, 46);
     if (i % 9 === 5) putItem("shield", 640, 34);
 
+    O.sections.push({type:t,x0:x,x1:x+w,y0:yStart,y1:y});
     x += w;
+    /* A full landing/reaction interval separates neighboring encounters. */
+    sg(x, x + 300, y);x += 300;
     i++;
   }
 
@@ -554,6 +559,13 @@ function genWorld(){
     if (gx > LEN - 200) break;
     cn(gx, y - 48 - (m % 4 === 0 ? 30 : 0));
   }
+
+  /* World-space exclusions: no roof over a spring flight or elevated route. */
+  O.ceil = O.ceil.filter(function(cr){
+    for(var k=0;k<O.items.length;k++){var it=O.items[k];if(it.type==='spring' && it.x+it.w+700>cr.x0 && it.x-700<cr.x1)return false;}
+    for(var k=0;k<O.plats.length;k++){var p=O.plats[k];if(p.x+p.w+p.span+180>cr.x0 && p.x-p.span-180<cr.x1)return false;}
+    return true;
+  });
 
   /* 检查点选在连续平地，给玩家和所有危险物留出安全距离。 */
   function checkpointSafe(pos){
@@ -580,6 +592,8 @@ function genWorld(){
     for (var k = 0; k < O.seas.length; k++){
       var sea = O.seas[k]; if (near(sea.x0, sea.x1)) return false;
     }
+    for(var k=0;k<O.ceil.length;k++)if(near(O.ceil[k].x0,O.ceil[k].x1))return false;
+    for(var k=0;k<O.items.length;k++){var it=O.items[k];if(it.type==='spring'&&near(it.x-50,it.x+it.w+50))return false;}
     return true;
   }
   for (var p2 = 1; p2 <= LEVEL.cpCount; p2++){
@@ -801,53 +815,26 @@ function overlap(ax, ay, aw, ah, bx, by, bw, bh){
 }
 function platRect(p, t){ return { x: p.x + Math.sin(t * p.sp + p.ph) * p.span, y: p.y, w: p.w, h: 16 }; }
 
-/* 天花板贴图的几何：绘制和判定必须用同一套数，
-   否则就会出现"贴着石头没事、离石头老远反而死"。 */
-var CEIL_DW = 1400;
-/* 竖向基准：让剖面里【最凸的那颗石包】（prof 最大 = 1.0）正好落在 cr.y 上。
-   这样 cr.y 仍然是原来那个"离地 195 才撞"的判定面——
-   单跳 167 过得去、二段跳 245 必撞，玩法没被改掉；
-   其余石包都在 cr.y 之上，跟着剖面起伏，画到哪就撞到哪。 */
-/* 竖向基准：1.0 = 最凸的石包正好落在 cr.y。数值越小，整张岩顶越往下压。
-   0.95 ≈ 往下 16 世界像素：单跳（头顶离地约 167）还留 20px 空隙，
-   二段跳（约 245）会实实在在撞上去。再往下压单跳就贴脸了。 */
-var CEIL_ART_BOTTOM = 0.95;
-/* 贴图向左右各多铺出去多少。绘制和判定必须用同一个数——
-   以前绘制外扩了 420、判定只看 cr.x0..cr.x1，画出去的石头没有碰撞，
-   贴着石头跳也不会死，这就是"接触了贴图却没死"的来源。 */
-var CEIL_TP = 420;
-
-/* 某一列（世界坐标 wx）石头画到多低。返回值是谷底的世界 y：
-   越大 = 石头垂得越低 = 越早撞到。 */
-function ceilEdgeAt(cr, wx){
-  if (!(hasCeilImg && ceilImg.width && ceilProf)) return cr.y + 16;
-  var dh = CEIL_DW * ceilImg.height / ceilImg.width;
-  var bodyH = 720;
-  if (bodyH < dh) dh = bodyH;
-  var startX = Math.floor((cr.x0 - 90) / CEIL_DW) * CEIL_DW;
-  var k = (wx - startX) / CEIL_DW;
-  k = k - Math.floor(k);
-  var n = ceilProf.length;
-  var idx = Math.floor(k * n) % n;
-  if (idx < 0) idx += n;
-  var artTop = cr.y - dh * CEIL_ART_BOTTOM;
-  return artTop + ceilProf[idx] * dh;
+/* Exact authored footprint: texture, fallback and collision use these same limits. */
+var CEIL_DW = 1400, CEIL_ART_BOTTOM = 0.95, CEIL_TP = 0;
+function ceilGeometry(cr){
+  var textured=hasCeilImg && ceilImg.width && ceilImg.height && ceilProf;
+  var dh=textured?Math.min(720,CEIL_DW*ceilImg.height/ceilImg.width):0;
+  var dw=textured?dh*ceilImg.width/ceilImg.height:CEIL_DW;
+  return {x0:cr.x0,x1:cr.x1,dw:dw,dh:dh,start:Math.floor(cr.x0/dw)*dw,top:cr.y-dh*CEIL_ART_BOTTOM,textured:!!textured};
 }
-
-/* 玩家横向占的那一段里，石头垂得最低的那一列 = 真正会撞到的高度。
-   取 max 而不是 min：整块岩顶是"从上面垂下来"的，最凸出的那个石包先碰头。 */
-function ceilHitY(cr, x0, x1){
-  if (!(hasCeilImg && ceilImg.width && ceilProf)) return cr.y;
-  var lo = Math.max(x0, cr.x0 - CEIL_TP), hi = Math.min(x1, cr.x1 + CEIL_TP);
-  if (hi <= lo) return null;
-  var y = -1e9;
-  var steps = 7;
-  for (var s = 0; s <= steps; s++){
-    var wx = lo + (hi - lo) * (s / steps);
-    var e = ceilEdgeAt(cr, wx);
-    if (e > y) y = e;
-  }
-  return y;
+function ceilEdgeAt(cr,wx){
+  var g=ceilGeometry(cr);if(wx<g.x0||wx>g.x1)return null;
+  if(!g.textured)return cr.y;
+  var u=((wx-g.start)/g.dw)%1;if(u<0)u+=1;
+  var f=u*ceilProf.length,k=Math.floor(f),a=ceilProf[k%ceilProf.length],b=ceilProf[(k+1)%ceilProf.length];
+  return g.top+(a+(b-a)*(f-k))*g.dh;
+}
+function ceilHitY(cr,x0,x1){
+  var g=ceilGeometry(cr),lo=Math.max(x0,g.x0),hi=Math.min(x1,g.x1);if(hi<=lo)return null;
+  var bottom=Math.max(ceilEdgeAt(cr,lo),ceilEdgeAt(cr,hi));
+  if(g.textured){var step=g.dw/ceilProf.length;for(var x=g.start+Math.ceil((lo-g.start)/step)*step;x<hi;x+=step)bottom=Math.max(bottom,ceilEdgeAt(cr,x));}
+  return bottom;
 }
 function gearPos(g, t){ return { x: g.x + Math.sin(t * g.sp + g.ph) * g.span, y: g.y, r: g.r }; }
 /* 空中横扫的齿轮：在 x0..x1 之间来回，位置由时间算出来，画和判定共用 */
@@ -1574,99 +1561,19 @@ function drawSpikes(){
   }
 }
 
-/* 低天花板：一整条压下来的岩顶，倒挂在头顶（贴图下沿就是撞人的那个面） */
+/* The solid silhouette and the hit profile share the very same vertices. */
 function drawCeil(){
-  for (var i = 0; i < W2.ceil.length; i++){
-    var cr = W2.ceil[i];
-    var x0 = cr.x0 - camX, x1 = cr.x1 - camX;
-    if (x1 < -120 || x0 > W + 120) continue;
-    /* 主体：从画面上沿压下来的一块岩顶。
-       有 img/ceiling.png 就平铺贴图，没有就用一层低调的深灰兜底——
-       先别画花纹，等你给贴图，这样换图的时候不用再改结构。 */
-    /* 顶必须延伸到画面上沿之外，否则岩体会变成一块悬空的板 */
-    /* 固定在世界坐标，避免镜头上下移动时改变贴图缩放与平铺相位 */
-    var topY = cr.y - 720;
-    /* 岩体下沿正好落在 cr.y 上：cr.y 就是撞死的判定面（碰撞盒 cr.y..cr.y+16），
-       画到哪里就死在哪，不能再像画刺那会儿留出 14px 的缝，不然是撞空气 */
-    var bodyH = cr.y - topY;
-    if (hasCeilImg && ceilImg.width){
-      /* 贴图按"原图尺寸"铺，不再拉大：以前把 2188×486 的图硬拉成 720 高，
-         石头被放得又大又厚，跟给的素材完全不是一个观感。
-         现在一个 tile 固定 1100 世界像素宽，高按原图比例（≈244），
-         下沿对齐 cr.y —— cr.y 就是撞死的判定面，石头画到哪里就死在哪。 */
-      var dw = CEIL_DW;
-      var dh = dw * ceilImg.height / ceilImg.width;
-      if (bodyH < dh) { dw = dw * bodyH / dh; dh = bodyH; }
-      var startX = Math.floor((cr.x0 - 90) / dw) * dw;
-      /* 竖向对齐：整张图往下挪，让石头下沿（原图约 83% 高度处）落在 cr.y 上，
-         这样石头的"平均下沿"正好是撞死的判定面；个别石包会略高或略低，
-         碰撞用同一份剖面算，所以画到哪儿就死到哪儿 */
-      var artBottom = CEIL_ART_BOTTOM;
-      ctx.save();
-      ctx.beginPath();
-      /* 只按矩形裁：贴图自己下沿就是参差的山石边，画面里看着才算"头顶压着岩层"。
-         以前这里收了个梯形，把参差的边切成一条直线，反而像一块被刀切平的板。 */
-      var tp = CEIL_TP;
-      ctx.rect(x0 - tp, topY, (x1 - x0) + tp * 2, bodyH + 260);
-      ctx.clip();
-      var airTop = cr.y - dh * artBottom;
-      for (var tx2 = startX; tx2 < cr.x1 + tp; tx2 += dw){
-        ctx.drawImage(ceilImg, tx2 - camX, airTop, dw, dh);
-      }
-      ctx.restore();
-    } else {
-      /* 用夜空里的深紫岩色，别用灰——灰色在星空底上像一块贴错的白板 */
-      /* 从画面顶部往下渐深转亮：上端压进夜色里，下沿才是石头的紫灰 */
-      var rockG = ctx.createLinearGradient(0, camY, 0, cr.y - 6);
-      rockG.addColorStop(0, "#170f28");
-      rockG.addColorStop(0.45, "#241a3c");
-      rockG.addColorStop(0.80, "#33264f");
-      rockG.addColorStop(1, "#41305f");
-      ctx.fillStyle = rockG;
-      ctx.beginPath();
-      /* 左右两端各收一段斜坡，岩体才不会像一块被刀切开的板 */
-      var taper = 60;
-      ctx.moveTo(x0 - taper, topY);
-      ctx.lineTo(x1 + taper, topY);
-      ctx.lineTo(x1 + taper, camY - 20);
-      var step = 46;
-      for (var rx = x1 + taper; rx > x0 - taper; rx -= step){
-        var e = Math.min(1, Math.min(rx - (x0 - taper), (x1 + taper) - rx) / taper);
-        var ph = ((rx + camX) * 0.13 + i * 1.7);
-        var droop = 8 + Math.sin(ph) * 6 + Math.sin(ph * 2.3) * 3;
-        var base = cr.y - 16 - (1 - e) * 70;
-        ctx.lineTo(rx - step * 0.5, base + droop);
-        ctx.lineTo(rx - step, base - droop * 0.35);
-      }
-      ctx.closePath();
-      ctx.fill();
-
-      /* 沿下沿点几块苔痕/星光，让它有质感 */
-      ctx.fillStyle = "rgba(150,170,230,.20)";
-      for (var gx2 = x0; gx2 < x1; gx2 += 62){
-        var gy2 = cr.y - 18 + Math.sin((gx2 + camX) * 0.11 + i) * 5;
-        ctx.beginPath();
-        ctx.ellipse(gx2, gy2, 15, 3.4, 0, 0, 7);
-        ctx.fill();
-      }
-    }
-
-    /* 底边一道暗线，把岩顶和空气分开，不至于糊成一片。
-       有贴图时省掉——贴图自己的下沿已经带了一圈深色描边，再叠一道像贴了条胶带 */
-    if (!(hasCeilImg && ceilImg.width)){
-      ctx.fillStyle = "rgba(16,10,28,.62)";
-      ctx.fillRect(x0, cr.y - 12, x1 - x0, 5);
-    }
-    /* 梁底阴影：只给代码画的那套兜底用。
-       有贴图时它会在 cr.y 拉一条横贯全屏的暗带，和贴图自己的下沿一错位就成了一道硬线 */
-    if (!(hasCeilImg && ceilImg.width)){
-      var shG = ctx.createLinearGradient(0, cr.y, 0, cr.y + 32);
-      shG.addColorStop(0, "rgba(20,24,34,.3)");
-      shG.addColorStop(1, "rgba(20,24,34,0)");
-      ctx.fillStyle = shG;
-      ctx.fillRect(x0, cr.y, x1 - x0, 32);
-    }
-
+  for(var i=0;i<W2.ceil.length;i++){
+    var cr=W2.ceil[i],g=ceilGeometry(cr);if(g.x1<camX||g.x0>camX+W)continue;
+    var top=Math.min(camY-100,cr.y-720),step=g.textured?g.dw/ceilProf.length:32;
+    ctx.save();ctx.beginPath();ctx.moveTo(g.x0-camX,top);ctx.lineTo(g.x1-camX,top);
+    ctx.lineTo(g.x1-camX,ceilEdgeAt(cr,g.x1));
+    for(var wx=g.start+Math.floor((g.x1-g.start)/step)*step;wx>g.x0;wx-=step)ctx.lineTo(wx-camX,ceilEdgeAt(cr,wx));
+    ctx.lineTo(g.x0-camX,ceilEdgeAt(cr,g.x0));ctx.closePath();
+    ctx.fillStyle='#33264f';ctx.fill();ctx.clip();
+    if(g.textured){for(var tx=g.start;tx<g.x1;tx+=g.dw)ctx.drawImage(ceilImg,tx-camX,g.top,g.dw,g.dh);}
+    else{var gradient=ctx.createLinearGradient(0,top,0,cr.y);gradient.addColorStop(0,'#170f28');gradient.addColorStop(1,'#41305f');ctx.fillStyle=gradient;ctx.fillRect(g.x0-camX,top,g.x1-g.x0,cr.y-top);}
+    ctx.restore();
   }
 }
 

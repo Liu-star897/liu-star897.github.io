@@ -460,9 +460,21 @@ var CONFIG = {
     }
     var data = o.getImageData(0, 0, W, H).data;
     var pts = [];
+    // Sample occupied cells, not just their corner pixels: thin Songti
+    // horizontals can fall entirely between grid rows (notably the 日 base).
+    // Keep one particle per cell, placed on actual ink nearest its center.
     for (var y = 0; y < H; y += gap){
       for (var x = 0; x < W; x += gap){
-        if (data[(y * W + x) * 4 + 3] > 128) pts.push({ x: x, y: y });
+        var cx = x + (gap - 1) / 2, cy = y + (gap - 1) / 2;
+        var best = Infinity, point = null;
+        for (var yy = y; yy < Math.min(y + gap, H); yy++){
+          for (var xx = x; xx < Math.min(x + gap, W); xx++){
+            if (data[(yy * W + xx) * 4 + 3] <= 128) continue;
+            var distance = (xx - cx) * (xx - cx) + (yy - cy) * (yy - cy);
+            if (distance < best){ best = distance; point = { x: xx, y: yy }; }
+          }
+        }
+        if (point) pts.push(point);
       }
     }
     return pts;
