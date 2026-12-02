@@ -86,7 +86,11 @@
        transition:color .4s,border-color .4s}
   #tiptext{white-space:normal;line-height:1.7}
   #tip:focus-visible{outline:2px solid #ffe2a8;outline-offset:4px}
-  #tip[aria-disabled="true"]{cursor:default}
+  #tip[aria-disabled="true"]{cursor:default;color:#c7c5c4;border-color:rgba(255,206,150,.12)}
+  #tip[aria-disabled="false"]{border-color:rgba(255,206,150,.48);box-shadow:0 0 18px rgba(255,206,150,.08)}
+  #tip::before{content:"";flex:0 0 12px;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff5cd,#e9ba58 65%,#946222);box-shadow:0 0 9px #e9ba5860;opacity:.28;transform:scale(.75);transition:opacity .25s,transform .25s}
+  #tip[aria-disabled="false"]::before{opacity:1;transform:scale(1)}
+  .dot.current{background:var(--coin-color,#ffe0a3);box-shadow:0 0 6px var(--coin-color,#ffe0a3);transform:scale(1.45)}
   #dots{flex-shrink:0}
   body.ritual-complete .lan.on{animation:lampAnswer 1.5s ease-in-out 2}
   @keyframes lampAnswer{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}}
@@ -99,14 +103,17 @@
   #wishCelebration{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;--wish-color:#ffe0a3}
   #wishShade{position:absolute;left:50%;top:39%;width:min(960px,112vw);height:52%;transform:translate(-50%,-50%);background:transparent;opacity:0;transition:opacity .3s}
   #wishCelebration[data-active="true"] #wishShade{opacity:1}
-  #wishBlessing{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(760px,calc(100% - 48px));text-align:center;color:#fff8ed;opacity:0;visibility:hidden;text-shadow:0 2px 12px #020613,0 0 30px #020613}
-  #wishBlessing[data-visible="true"]{opacity:1;visibility:visible}
+  #wishBlessing{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(760px,calc(100% - 48px));text-align:center;color:#fff8ed;opacity:0;visibility:hidden;text-shadow:0 2px 12px #020613,0 0 30px #020613;transition:opacity .22s linear,visibility 0s linear .22s}
+  #wishBlessing[data-visible="true"]{opacity:1;visibility:visible;transition-delay:0s}
+  body.scene-changing #wishCelebration{opacity:0;transition:opacity 1.45s ease}
+  #wishCelebration[data-handoff="true"] .wish-lettering{opacity:0}
+  #wishCelebration[data-departing="true"] #wishBlessing{opacity:0}
   #wishTheme{font-size:clamp(46px,5.6vw,72px);font-weight:500;line-height:1.3;letter-spacing:.16em;padding-left:.16em;color:var(--wish-color);text-shadow:0 2px 16px #020613,0 0 28px color-mix(in srgb,var(--wish-color) 30%,transparent)}
   #wishSentence{margin:16px auto 0;max-width:27em;font-size:clamp(26px,2.7vw,34px);line-height:1.65;letter-spacing:.045em;text-wrap:balance;overflow-wrap:anywhere}
-  .wish-lettering{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .wish-lettering{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .22s linear}
   #wishFireworks{position:absolute;inset:0;overflow:hidden}
   .wish-beam{position:absolute;left:var(--source-x);top:var(--source-y);width:4px;height:44px;border-radius:50%;background:linear-gradient(transparent,var(--wish-color));box-shadow:0 0 16px var(--wish-color);animation:wishAscend .65s ease-out both}
-  @keyframes wishAscend{0%{opacity:0;transform:translate(-50%,-15%)}20%{opacity:.65}100%{opacity:0;top:39%;transform:translate(-50%,-100%) scaleY(.5)}}
+  @keyframes wishAscend{0%{opacity:0;transform:translate(-50%,-15%)}20%{opacity:.65}85%{opacity:.85}100%{opacity:.45;left:50%;top:39%;transform:translate(-50%,-50%) scaleY(.35)}}
   .wish-burst{position:absolute;left:50%;top:39%;width:1px;height:1px;color:var(--wish-color)}
   .wish-spark{position:absolute;width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;opacity:0;animation:wishBloom 1.5s cubic-bezier(.16,.62,.28,1) both;animation-delay:var(--delay)}
   @keyframes wishBloom{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.8}55%{opacity:.55}100%{opacity:0;transform:translate(var(--spark-x),var(--spark-y)) scale(.3)}}
@@ -117,7 +124,7 @@
   @keyframes wishHalo{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}25%{opacity:.38}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2)}}
   body.effects-paused #wishCelebration *,body.effects-paused #fx *,body.effects-paused #stage *{animation-play-state:paused!important}
   #back,#sceneRetry{min-height:48px;display:inline-flex;align-items:center;justify-content:center}
-  body.scene-changing #wishCelebration{visibility:hidden}
+  /* Keep the last blessing beneath the sky until the actual iframe crossfade. */
   @media(max-width:600px) and (min-height:501px){#wishBlessing{top:27%;width:calc(100% - 36px)}#wishTheme{font-size:clamp(40px,11.8vw,52px)}#wishSentence{font-size:clamp(23px,6.4vw,28px);max-width:14em;margin-top:18px;line-height:1.65}#wishShade{top:39%;height:52%}}
   @media(max-height:500px){#head{padding:10px 120px 16px}#head h1{font-size:22px}#head p{font-size:11px;line-height:1.5;margin-top:3px}#wishBlessing{top:28%;width:min(740px,calc(100% - 72px))}#wishTheme{font-size:clamp(46px,6.2vw,52px);line-height:1.2}#wishSentence{font-size:clamp(26px,3.55vw,30px);line-height:1.5;margin-top:12px;max-width:23em}#wishShade{height:72%;top:43%}}
   /* 井底沉着的硬币 */
@@ -163,7 +170,7 @@
   #sceneRetry{position:fixed;bottom:10%;left:50%;transform:translateX(-50%);z-index:8;padding:12px 20px;color:#f9dded;background:#17122c;border:1px solid #e7acd166;border-radius:24px;cursor:pointer}
   [hidden]{display:none!important}
   @media(prefers-reduced-motion:reduce){body{animation:none}#wishSky,#wrap,#head,#tip,#back{transition:none}.ripple,.flash,.drop,.lan,#moon,.waterlight,body.ritual-complete .lan.on{animation:none}.flash,.drop,.waterlight{display:none}.ripple{opacity:.45}.coin{animation:coinStill 1.25s linear both}#moon,.bcoin,.lan,.dot{transition:none}}
-  @media(prefers-reduced-motion:reduce){#wishShade{transition:none}.wish-beam{animation:none;opacity:.25;height:28px}.wish-spark{display:none}.wish-halo{animation:none;opacity:.3;transform:translate(-50%,-50%)}#wishCelebration *{transition:none}}
+  @media(prefers-reduced-motion:reduce){#wishShade{transition:none}.wish-beam{animation:none;opacity:.25;height:28px}.wish-spark{display:none}.wish-halo{animation:none;opacity:.3;transform:translate(-50%,-50%)}#wishCelebration,#wishCelebration *,#tip::before{transition:none!important}}
   @keyframes coinStill{0%,100%{opacity:0}20%,80%{opacity:1}}
 </style>
 </head>
@@ -213,6 +220,7 @@
   // The fifth blessing still gets its full 3000ms before the automatic sky transition.
   var FLIGHT = 1250, RIPPLE = 600, ASCENT = 650, BLOOM = 450, FORMATION = 1350, LETTER_SETTLE = 100, REARM_DELAY = 500, BLESSING_HOLD = 3000, FINAL_ANSWER = 1000;
   var coinToken=0;
+  var TEXT_HANDOFF=220; // visual overlap only; reveal/rearm clocks stay 4400/4900ms.
   var celebration=document.getElementById("wishCelebration"),fireworks=document.getElementById("wishFireworks"),blessing=document.getElementById("wishBlessing");
   var theme=document.getElementById("wishTheme"),sentence=document.getElementById("wishSentence");
   var COLORS=["#ffe0a3","#ffc2a9","#bfe5e3","#c7c9ff","#f3c8e2"],SHAPES=["round","petal","twin","fan","star"];
@@ -221,9 +229,9 @@
   function later(fn, ms){var id=attempt,timer=setTimeout(function(){effectTimers.delete(timer);if(id===attempt)fn();},ms);effectTimers.add(timer);return timer;}
   function clearEffects(){
     letterToken++;if(letterRAF){cancelAnimationFrame(letterRAF);letterRAF=0;}
-    fireworks.textContent="";celebration.dataset.particles="0";celebration.dataset.lettering="idle";celebration.dataset.letterProgress="0";
+    celebration.dataset.handoff="false";fireworks.textContent="";celebration.dataset.particles="0";celebration.dataset.lettering="idle";celebration.dataset.letterProgress="0";
   }
-  function hideBlessing(){letterIndex=-1;blessing.dataset.visible="false";blessing.setAttribute("aria-hidden","true");celebration.dataset.active="false";clearEffects();}
+  function hideBlessing(){celebration.dataset.departing="false";letterIndex=-1;blessing.dataset.visible="false";blessing.setAttribute("aria-hidden","true");celebration.dataset.active="false";clearEffects();}
   function cancelEffects(){effectTimers.forEach(function(timer){clearTimeout(timer);});effectTimers.clear();hideBlessing();fx.textContent="";}
   function riseWish(index){
     celebration.dataset.active="true";celebration.dataset.wish=String(index+1);celebration.dataset.shape=SHAPES[index];
@@ -237,6 +245,14 @@
   function setBlessingCopy(index){theme.textContent=MEANINGS[index];sentence.textContent=BLESSINGS[index];}
   function revealBlessing(index){
     setBlessingCopy(index);blessing.dataset.visible="true";blessing.setAttribute("aria-hidden","false");
+  }
+  function finishBlessing(index){
+    if(letterRAF){cancelAnimationFrame(letterRAF);letterRAF=0;}
+    var token=++letterToken;revealBlessing(index);
+    if(!reduced.matches&&!document.hidden&&Number(celebration.dataset.particles)>0){
+      celebration.dataset.handoff="true";celebration.dataset.lettering="handoff";
+      later(function(){if(token===letterToken)clearEffects();},TEXT_HANDOFF);
+    }else clearEffects();
   }
   function letteringClock(){return performance.now();}
   function bloomWish(index){
@@ -261,12 +277,15 @@
           var css=getComputedStyle(el),node=el.firstChild;
           if(!node)throw new Error("missing blessing text");
           sc.font=css.fontWeight+" "+css.fontSize+" "+css.fontFamily;
+          sc.fillStyle=el===theme?COLORS[index]:"#fff8ed";
           for(var j=0;j<node.length;j++){
             var range=document.createRange();range.setStart(node,j);range.setEnd(node,j+1);
             var glyph=range.getBoundingClientRect(),char=node.textContent.charAt(j),metrics=sc.measureText(char);
-            var ascent=metrics.actualBoundingBoxAscent||parseFloat(css.fontSize)*.8;
-            var descent=metrics.actualBoundingBoxDescent||parseFloat(css.fontSize)*.2;
-            sc.fillText(char,glyph.left-rect.left+(glyph.width-metrics.width)/2,glyph.top-rect.top+(glyph.height-ascent-descent)/2+ascent);
+            // Range includes the font line box and trailing letter-spacing, not a centred ink box.
+            // Use face ascent/descent so every glyph shares the DOM baseline (including punctuation).
+            var ascent=metrics.fontBoundingBoxAscent||metrics.actualBoundingBoxAscent||parseFloat(css.fontSize)*.8;
+            var descent=metrics.fontBoundingBoxDescent||metrics.actualBoundingBoxDescent||parseFloat(css.fontSize)*.2;
+            sc.fillText(char,glyph.left-rect.left,glyph.top-rect.top+(glyph.height-ascent-descent)/2+ascent);
             glyphs.push({id:glyphs.length,left:Math.max(0,Math.floor(glyph.left-rect.left)),top:Math.max(0,Math.floor(glyph.top-rect.top)),right:Math.min(w,Math.ceil(glyph.left-rect.left+glyph.width)),bottom:Math.min(h,Math.ceil(glyph.top-rect.top+glyph.height))});
           }
         });
@@ -304,23 +323,29 @@
           p.bx=cx+Math.cos(a)*r*(index===2?1.25:1);p.by=cy+Math.sin(a)*r*.7;
           p.color=p.y<=themeBottom?COLORS[index]:"#fff8ed";
         });
-        var frames=0,startAt=letteringClock();
+        // Resolve the same sampled glyph mask before the DOM handoff, not a second font/layout.
+        var frames=0,startAt=begin;
         function draw(){
           letterRAF=0;if(token!==letterToken)return;
           if(document.hidden||reduced.matches){fallback();return;}
           var elapsed=letteringClock()-startAt;
-          if(elapsed>=BLOOM+FORMATION+LETTER_SETTLE||++frames>MAX_LETTER_FRAMES){fallback();return;}
+          if(++frames>MAX_LETTER_FRAMES){fallback();return;}
           var burst=Math.min(1,elapsed/BLOOM),gather=Math.max(0,Math.min(1,(elapsed-BLOOM)/FORMATION));
           var spread=1-Math.pow(1-burst,3),ease=1-Math.pow(1-gather,3);
           celebration.dataset.letterProgress=String(Math.round(gather*1000)/1000);
-          ctx.clearRect(0,0,w,h);ctx.globalAlpha=.95;ctx.shadowBlur=3;
+          var resolve=Math.max(0,Math.min(1,(gather-.72)/.28));
+          resolve=resolve*resolve*(3-2*resolve);
+          ctx.clearRect(0,0,w,h);ctx.globalAlpha=.92*(1-resolve);ctx.shadowBlur=2*(1-gather);
+          var radius=1.5*(1-gather)+.55*gather;
           points.forEach(function(p){
             var bx=cx+(p.bx-cx)*spread,by=cy+(p.by-cy)*spread;
             var px=bx+(p.x-bx)*ease,py=by+(p.y-by)*ease;
-            ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(px,py,gather>.85?1.15:1.5,0,Math.PI*2);ctx.fill();
+            ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
           });
+          // Thin sparks knit into solid strokes over the last 378ms; no luminous dot-cloud cut.
+          ctx.shadowBlur=0;ctx.globalAlpha=resolve;if(resolve>0)ctx.drawImage(sample,0,0);ctx.globalAlpha=1;
           celebration.dataset.lettering=elapsed<BLOOM?"burst":gather<1?"formation":"settled";
-          letterRAF=requestAnimationFrame(draw);
+          if(elapsed<BLOOM+FORMATION+LETTER_SETTLE)letterRAF=requestAnimationFrame(draw);
         }
         draw();
       }catch(e){fallback();}
@@ -539,7 +564,7 @@
       sceneStarted=true;clearTimeout(sceneTimer);clearTimeout(readyTimer);document.getElementById('sceneRetry').hidden=true;
       frame.removeAttribute('inert');frame.setAttribute('aria-hidden','false');
       document.body.classList.add('scene-changing');document.body.dataset.scene='transition';
-      var sceneAttempt=attempt;setTimeout(function(){if(!sceneStarted||sceneAttempt!==attempt)return;document.body.dataset.scene='heart';document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
+      var sceneAttempt=attempt;setTimeout(function(){if(!sceneStarted||sceneAttempt!==attempt)return;document.body.dataset.scene='heart';hideBlessing();document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
     }
   });
   function stopLetteringReadable(){var active=celebration.dataset.active==='true'&&letterIndex>=0;clearEffects();if(active)revealBlessing(letterIndex);}
@@ -558,13 +583,14 @@
   preloadSky();
 
   function updateTip(){
-    var label = thrown >= NEED ? "愿望已收下" : "第 " + (thrown + 1) + " 枚 / 5";
+    var label = thrown >= NEED ? "愿望已收下" : "第 " + (thrown + 1) + " 枚 / 5 · " + MEANINGS[thrown];
     tipText.textContent = label + (thrown < NEED ? " · 点水面或这里投下" : "");
     var accessible=thrown < NEED ? "投下"+label+"："+MEANINGS[thrown] : label;
     box.setAttribute("aria-label", accessible);tip.setAttribute("aria-label", accessible);
     document.body.dataset.ritual = thrown >= NEED ? "collected" : "ready";
     setAvailable(!busy && thrown < NEED);
     for (var i = 0; i < NEED; i++){
+      dots[i].classList.remove("current");
       if (i < thrown) dots[i].classList.add("on");
       else dots[i].classList.remove("on");
     }
@@ -583,6 +609,11 @@
     if (busy || pending || sceneRequested || thrown >= NEED) return;
     busy=true;pending=1;setAvailable(false);audio();
     var thisCoin=++coinToken;
+    // Reading has no timeout. Only a deliberate next throw releases the old words.
+    if(blessing.dataset.visible==="true"){
+      letterIndex=-1;celebration.dataset.departing="true";blessing.setAttribute("aria-hidden","true");clearEffects();
+      later(function(){if(thisCoin===coinToken)hideBlessing();},TEXT_HANDOFF);
+    }
     var index=thrown, w=box.clientWidth, h=box.clientHeight;
     var cx=w*CX, cy=h*CY;
     px=Math.max(18,Math.min(w-18,px));py=Math.max(70,Math.min(h-20,py));
@@ -590,7 +621,8 @@
     coin.style.left=px+"px";coin.style.top=py+"px";
     coin.style.setProperty("--land-x",(cx-px)+"px");coin.style.setProperty("--land-y",(cy-py)+"px");
     fx.appendChild(coin);
-    var progress="第 "+(index+1)+" 枚 / 5 · ";
+    var progress="第 "+(index+1)+" 枚 / 5 · "+MEANINGS[index]+" · ";
+    dots[index].classList.add("current");dots[index].style.setProperty("--coin-color",COLORS[index]);
     document.body.dataset.ritual="lift";tipText.textContent=progress+"轻轻浮起";
     later(function(){document.body.dataset.ritual="turn";tipText.textContent=progress+"在心里许个愿";},320);
     later(function(){
@@ -604,20 +636,20 @@
           hideBlessing();document.body.dataset.ritual="bloom";tipText.textContent=progress+"让微光绽开";bloomWish(index);
           celebration.dataset.active="true";
           later(function(){
-            clearEffects();document.body.dataset.ritual="blessing";lightUp(thrown);dots[index].classList.add("on");revealBlessing(index);
+            document.body.dataset.ritual="blessing";lightUp(thrown);dots[index].classList.remove("current");dots[index].classList.add("on");finishBlessing(index);
             if(index===NEED-1){
               tipText.textContent=progress+"慢慢读，星空会在片刻后打开";
               later(function(){
                 if(thisCoin!==coinToken)return;
                 document.body.dataset.ritual="answer";tipText.textContent="第 5 枚 / 5 · 五盏灯，回应你的心愿";answerTogether(cx,cy);
-                later(function(){if(thisCoin!==coinToken)return;hideBlessing();document.body.dataset.ritual="collected";openSky();},FINAL_ANSWER);
+                later(function(){if(thisCoin!==coinToken)return;document.body.dataset.ritual="collected";openSky();},FINAL_ANSWER);
               },BLESSING_HOLD);
             }else{
               tipText.textContent=progress+"慢慢读 · 片刻后可投下一枚";
               later(function(){
                 if(thisCoin!==coinToken)return;
                 busy=false;updateTip();document.body.dataset.ritual="blessing";
-                tipText.textContent=progress+"慢慢读 · 准备好再投下一枚";
+                tipText.textContent="下一枚 · "+MEANINGS[index+1]+" · 准备好再投";
               },REARM_DELAY);
             }
           },BLOOM+FORMATION+LETTER_SETTLE);

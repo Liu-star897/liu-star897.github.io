@@ -791,6 +791,22 @@ var CONFIG = {
   /* ---------- 背景音乐（本地 mp3） ---------- */
   var bgmEl = document.getElementById("bgm");
   var bgmTimer = null, bgmArmed = false, bgmStarted = false;
+  var introRetired = false, introKick = null, introBufferTimer = null, introBufferDeadline = null;
+  function retireIntroBgm(){
+    introRetired = true;
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    if (introBufferTimer) { clearInterval(introBufferTimer); introBufferTimer = null; }
+    if (introBufferDeadline) { clearTimeout(introBufferDeadline); introBufferDeadline = null; }
+    if (introKick) {
+      ["pointerdown","touchstart","keydown"].forEach(function(type){document.removeEventListener(type,introKick);});
+      introKick = null;
+    }
+    bgmArmed = false;
+    try { bgmEl.volume = 0; bgmEl.pause(); } catch (e) {}
+    setBgmBtn(false);
+  }
+  // Late play promises or queued gestures must never revive the retired opening track.
+  bgmEl.addEventListener("play",function(){if(introRetired){try{bgmEl.volume=0;bgmEl.pause();}catch(e){}}});
 
 
   function setBgmBtn(on){
@@ -801,7 +817,7 @@ var CONFIG = {
   }
 
   function fadeBgmTo(v, ms, pauseEnd){
-    if (!bgmEl) return;
+    if (!bgmEl || introRetired) return;
     if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
     var from = bgmEl.volume, t0 = Date.now();
     bgmTimer = setInterval(function(){
@@ -816,9 +832,9 @@ var CONFIG = {
 
   /* 浏览器会拦截无交互的自动播放：失败就等第一次点击/按键 */
   function armBgm(){
-    if (bgmArmed) return;
+    if (bgmArmed || introRetired) return;
     bgmArmed = true;
-    var kick = function(){
+    var kick = introKick = function(){
       document.removeEventListener("pointerdown", kick);
       document.removeEventListener("touchstart", kick);
       document.removeEventListener("keydown", kick);
@@ -833,7 +849,7 @@ var CONFIG = {
   /* 直接从音乐第 3 秒开始放（前面那段不要）；先在静音状态下把它缓冲完，再出声 */
   var BGM_START = 3;
   function playBgm(){
-    if (!bgmEl) return;
+    if (!bgmEl || introRetired) return;
     bgmStarted = true;
 
     var seek = function(){
@@ -844,6 +860,7 @@ var CONFIG = {
     try { bgmEl.volume = 0; } catch (e) {}
     var started = false;
     var begin = function(){
+      if (introRetired) { retireIntroBgm(); return; }
       if (started) return;
       started = true;
       setBgmBtn(true);
@@ -859,16 +876,17 @@ var CONFIG = {
 
   /* 只要往后够听十几秒就出声，最多等 3 秒；不追求整首缓冲完（浏览器本来就不会整首拉） */
   function waitBuffered(){
+    if (introRetired) return;
     var done = false, iv = 0;
     var reveal = function(){
-      if (done) return;
+      if (done || introRetired) return;
       done = true;
       if (iv) clearInterval(iv);
       try { bgmEl.currentTime = BGM_START; } catch (e) {}
       if (bgmEl.paused){ var p = bgmEl.play(); if (p && p.catch) p.catch(function(){}); }
       fadeBgmTo(0.5, 1200);
     };
-    iv = setInterval(function(){
+    iv = introBufferTimer = setInterval(function(){
       var d = 0, bf = 0, cur = 0;
       try {
         d = bgmEl.duration || 0;
@@ -878,7 +896,7 @@ var CONFIG = {
       /* 当前播放位置往后还有 10 秒余量就够起头了 */
       if (d > 0 && bf >= Math.min(d, cur + 10)) reveal();
     }, 150);
-    setTimeout(reveal, 3000);
+    introBufferDeadline = setTimeout(reveal, 3000);
   }
 
   function stopBgm(){
@@ -943,6 +961,7 @@ var CONFIG = {
   function enterHall(){
     if (hallEntered) return;
     hallEntered = true;
+    retireIntroBgm(); // Shared by natural completion and skip, before hall audio starts.
 
     var hall = document.getElementById("hall");
     if (hall) hall.classList.add("on");
@@ -1042,7 +1061,7 @@ var CONFIG = {
     if (!d || typeof d !== "object") return;
     var state = "dshWishBgm" in d ? d.dshWishBgm : "dshCakeBgm" in d ? d.dshCakeBgm : d.dshGameBgm;
     if (state !== "on" && state !== "off") return;
-    if (state === "on") hallDuck();
+    if (state === "on" && hallIframeInScene()) hallDuck(); // Ignore late scene pings after returning to hall/letter.
     else if (!hallIframeInScene()) hallUnduck();
   });
 

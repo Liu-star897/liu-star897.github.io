@@ -207,14 +207,14 @@ function genWorld(){
             ceil: [], hangs: [], airs: [], sections: [], end: LEN, endY: FLOOR };
   var x = 0, y = FLOOR, i = 1;
   var lastT = -1;
-  var POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 15, 16, 16, 17, 17];
+  var POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 15, 16, 16, 17, 17, 18, 18];
 
   function clampY(v){ return Math.max(FLOOR - 132, Math.min(FLOOR + 58, v)); }
 
   function pickT(){
     var avail = [];
     for (var k = 0; k < POOL.length; k++){
-      var next = POOL[k], launch = [5, 12, 17];
+      var next = POOL[k], launch = [5, 12, 17, 18];
       if (next === lastT || (lastT === 15 && launch.indexOf(next) >= 0) || (next === 15 && launch.indexOf(lastT) >= 0)) continue;
       avail.push(next);
     }
@@ -457,12 +457,17 @@ function genWorld(){
       cn(x + 640, y - 60);
 
     } else if (t === 16){
-      /* 空中陷阱带：地面能站，半空悬浮着来回横扫的齿轮，专治无脑二段跳 */
+      /* 低空飞轮 + 短刺 + 巡逻菇：单跳会进入轨道，先看轮再起跳。
+         两条横扫轨道分守前后短刺，不再把整个怪物落地区一起封顶。
+         地面可停步等相位；中间保留独立处理巡逻菇的窗口。
+         不保证任意时机跳都安全，保留真实碰撞与可重放的择时路线。 */
       w = 1100;
       sg(x, x + w, y);
-      O.airs.push({ x0: x + 260, x1: x + w - 220, y: y - 118, r: 16, sp: 1.15, ph: i * 1.7 });
-      O.airs.push({ x0: x + 380, x1: x + w - 300, y: y - 196, r: 13, sp: 0.85, ph: i * 2.3 + 1.1 });
-      /* Air gears challenge high jumps; the ground lane stays clear. */
+      O.airs.push({ x0: x + 240, x1: x + 510, y: y - 104, r: 16, sp: 1.15, ph: i * 1.7 });
+      O.airs.push({ x0: x + 730, x1: x + 990, y: y - 128, r: 13, sp: 0.85, ph: i * 2.3 + 1.1 });
+      O.spikes.push({ x: x + 400, n: 2 });
+      foe(x + 650, y, 50, "walk");
+      O.spikes.push({ x: x + 850, n: 2 });
       cn(x + 300, y - 74);
       cn(x + 720, y - 74);
       cn(x + 720, y - 152);
@@ -479,9 +484,11 @@ function genWorld(){
       foe(x + 300, y, 90);
       foe(x + 900, y, 70, "hop");
       arc(x + 120, 3, 80, y);
-      /* 上层木栈道：架得更高一些，两段中间留缺口要跳。
-         实测单跳脚底升 121、二段跳升 205 —— 栈道定在 170：
-         单跳够不着，必须二段跳才上得去，正好把二段跳做成"上楼"的工具 */
+      /* 高栈道保留两段与中间缺口，入口先补一段 84px 低跳板。
+         可二段跳直上，也可两次单跳：地面→低板84→高板再升86。
+         低板末端到高板仅20px，且入口没有刺或守台怪。 */
+      O.plats.push({ x: x + 60, y: y - 84, w: 120, span: 0, sp: 0, ph: 0, kind: "wood" });
+      cn(x + 120, y - 128);
       var my = y - 170;
       O.plats.push({ x: x + 200, y: my, w: 440, span: 0, sp: 0, ph: 0, kind: "wood" });
       O.plats.push({ x: x + 760, y: my, w: 380, span: 0, sp: 0, ph: 0, kind: "wood" });
@@ -491,6 +498,24 @@ function genWorld(){
       O.enemies.push({ x: x + 900, x0: x + 790, x1: x + 1100,
                        y: my - 28, w: 28, h: 28, dir: -1, dead: false,
                        kind: "walk", t: 0, vy: 0, fixedY: my - 28 });
+
+    } else if (t === 18){
+      /* 阶梯高架：增加另一种长跳板组合，不把所有入口都锁成二段跳。
+         88px低板→176px高架，每级升88、水平缺口60；上层缺口120。
+         地面仍连续，短刺在上层中段下方，失败可退回入口重试。 */
+      w = 1320;
+      sg(x, x + w, y);
+      O.plats.push({ x: x + 100, y: y - 88, w: 180, span: 0, sp: 0, ph: 0, kind: "wood" });
+      O.plats.push({ x: x + 340, y: y - 176, w: 360, span: 0, sp: 0, ph: 0, kind: "wood" });
+      O.plats.push({ x: x + 820, y: y - 176, w: 300, span: 0, sp: 0, ph: 0, kind: "wood" });
+      O.spikes.push({ x: x + 500, n: 3 });
+      O.spikes.push({ x: x + 990, n: 2 });
+      cn(x + 180, y - 132);
+      cn(x + 420, y - 222); cn(x + 600, y - 222);
+      cn(x + 870, y - 222); cn(x + 1060, y - 222);
+      O.enemies.push({ x: x + 990, x0: x + 930, x1: x + 1060,
+                       y: y - 204, w: 28, h: 28, dir: -1, dead: false,
+                       kind: "walk", t: 0, vy: 0, fixedY: y - 204 });
 
     } else {
       /* 平地带刺 + 怪，两者错开 */
@@ -567,6 +592,9 @@ function genWorld(){
     return true;
   });
 
+  /* 等原路线与屋顶定稿后，再为非云路弹簧补左右落脚点。 */
+  addSpringLandings(O);
+
   /* 检查点选在连续平地，给玩家和所有危险物留出安全距离。 */
   function checkpointSafe(pos){
     var margin = 60, right = pos + 28;
@@ -611,6 +639,63 @@ function genWorld(){
   }
 
   return O;
+}
+
+/* 弹簧落台只增不拆：低板84/高板170，中心左右各至少留76px起飞口。
+   平台为单向木板，地面原路仍能走；先扫描整张世界，避免跨段压住云路/屋顶。
+   每侧成对提交，找不到安全空位就保留原地形，不挪危险物、不拆已有平台。 */
+function addSpringLandings(O){
+  function near(a, b, c, d){ return a < d && b > c; }
+  function clear(p){
+    var l = p.x - 24, r = p.x + p.w + 24;
+    for (var k = 0; k < O.segs.length; k++){
+      var s = O.segs[k];
+      if (near(l, r, s.x0, s.x1) && Math.min(s.y, s.slope ? s.y0 : s.y) < p.y + 56) return false;
+    }
+    for (var k = 0; k < O.plats.length; k++){
+      var q = O.plats[k], span = q.span || 0;
+      if (near(l, r, q.x - span, q.x + q.w + span)) return false;
+    }
+    for (var k = 0; k < O.ceil.length; k++) if (near(l, r, O.ceil[k].x0 - 180, O.ceil[k].x1 + 180)) return false;
+    for (var k = 0; k < O.spikes.length; k++) if (near(l, r, O.spikes[k].x, O.spikes[k].x + O.spikes[k].n * 18)) return false;
+    for (var k = 0; k < O.gears.length; k++){
+      var g = O.gears[k];
+      if (near(l, r, g.x - (g.span || 0) - g.r, g.x + (g.span || 0) + g.r)) return false;
+    }
+    for (var k = 0; k < O.airs.length; k++) if (near(l, r, O.airs[k].x0 - O.airs[k].r, O.airs[k].x1 + O.airs[k].r)) return false;
+    for (var k = 0; k < O.enemies.length; k++) if (near(l, r, O.enemies[k].x0, O.enemies[k].x1 + O.enemies[k].w)) return false;
+    for (var k = 0; k < O.hangs.length; k++) if (near(l, r, O.hangs[k].x0, O.hangs[k].x1)) return false;
+    for (var k = 0; k < O.items.length; k++){
+      var it = O.items[k];
+      if (near(l, r, it.x, it.x + it.w) && it.y < p.y + 24 && it.y + it.h > p.y - 48) return false;
+    }
+    return p.x >= CONFIG.clampL && p.x + p.w < O.end;
+  }
+  for (var i = 0; i < O.items.length; i++){
+    var spring = O.items[i];
+    if (spring.type !== "spring") continue;
+    var cx = spring.x + spring.w / 2, base = spring.y + spring.h;
+    var l = cx - 460, r = cx + 460, excluded = false;
+    for (var k = 0; k < O.sections.length; k++){
+      var section = O.sections[k];
+      if (section.type === 12 && near(l, r, section.x0, section.x1)) excluded = true;
+    }
+    for (var k = 0; k < O.sky.length; k++) if (near(l, r, O.sky[k].x0, O.sky[k].x1)) excluded = true;
+    for (var k = 0; k < O.plats.length; k++) if (O.plats[k].kind === "cloud" && near(l, r, O.plats[k].x, O.plats[k].x + O.plats[k].w)) excluded = true;
+    for (var k = 0; k < O.ceil.length; k++) if (near(l, r, O.ceil[k].x0 - 180, O.ceil[k].x1 + 180)) excluded = true;
+    if (excluded) continue;
+    for (var side = -1; side <= 1; side += 2){
+      var offsets = [0, 16, -16, 32, -32];
+      for (var o = 0; o < offsets.length; o++){
+        var shift = offsets[o];
+        var low = { x: cx + (side < 0 ? -220 - shift : 108 + shift), y: base - 84, w: 112, span: 0, sp: 0, ph: 0, kind: "wood", springX: spring.x, springSide: side, springTier: "low" };
+        var high = { x: cx + (side < 0 ? -356 - shift : 228 + shift), y: base - 170, w: 128, span: 0, sp: 0, ph: 0, kind: "wood", springX: spring.x, springSide: side, springTier: "high" };
+        if (!clear(low) || !clear(high)) continue;
+        O.plats.push(low, high);
+        break;
+      }
+    }
+  }
 }
 
 var W2 = genWorld();
