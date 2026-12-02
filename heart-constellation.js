@@ -373,6 +373,7 @@ cv.dataset.phase=t<6?'dance':t<formationEnd?'gather':'flow';cv.dataset.motion='s
 function tick(now){if(!running||destroyed)return;if(last)elapsed+=Math.min(.1,(now-last)/1000);last=now;draw(elapsed);raf=requestAnimationFrame(tick);}
 function stop(){running=false;last=0;if(raf)cancelAnimationFrame(raf);raf=0;}
 function resume(){if(!enabled||running||destroyed||document.hidden||reduced.matches)return;running=true;last=0;raf=requestAnimationFrame(tick);}
+function park(){enabled=false;stop();}
 function restart(){enabled=true;stop();elapsed=0;draw(reduced.matches?14:0);resume();}
 function resize(){build();draw(reduced.matches?14:elapsed);}
 function visibility(){if(document.hidden)stop();else resume();}
@@ -381,6 +382,6 @@ function seek(seconds){stop();elapsed=Math.max(0,Number(seconds)||0);draw(elapse
 function destroy(){stop();destroyed=true;removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',preference);sprites=[];stage.width=stage.height=0;}
 addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',preference);
 build();if(enabled)restart();else draw(reduced.matches?14:0);
-return {stop,restart,resume,render:function(){draw(elapsed)},resize,destroy,seek,getState:function(){return {elapsed,running,strands:sprites.length}}};
+return {stop,park,restart,resume,render:function(){draw(elapsed)},resize,destroy,seek,getState:function(){return {elapsed,running,strands:sprites.length}}};
 
 };

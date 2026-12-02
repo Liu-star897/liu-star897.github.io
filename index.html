@@ -982,45 +982,56 @@ var CONFIG = {
     });
   })();
 
-  /* ---------- 小游戏接管音乐：主会场先退场，回来再淡回来 ---------- */
-  var hallParked = null;
+  /* ---------- 小游戏 / 许愿页接管音乐：主会场先退场，回来再淡回来 ---------- */
+  var hallParked = null, hallDuckTimer = null;
   function hallDuck(){
+    var hb = document.getElementById("hmusic");
+    if (hb) hb.style.display = "none";
     var a = document.getElementById("hallBgm");
     if (!a || hallParked) return;
     hallParked = { v: a.volume, was: !a.paused };
     try { console.log("[hall] duck was=" + hallParked.was); } catch (e) {}
     hallRampTo(0, 420);
-    setTimeout(function(){
+    hallDuckTimer = setTimeout(function(){
+      hallDuckTimer = null;
       if (hallParked && hallParked.was){ try { a.pause(); } catch (e) {} }
     }, 470);
   }
   function hallUnduck(){
+    var hb = document.getElementById("hmusic");
+    if (hb) hb.style.display = "";
+    if (hallDuckTimer !== null){ clearTimeout(hallDuckTimer); hallDuckTimer = null; }
     var a = document.getElementById("hallBgm");
     if (!hallParked || !a) return;
     var park = hallParked;
     hallParked = null;
+    if (hallRamp){ clearInterval(hallRamp); hallRamp = null; }
     try { console.log("[hall] unduck was=" + park.was); } catch (e) {}
-    if (!park.was) return;
+    if (!park.was){ try { a.volume = park.v; } catch (e) {} return; }
     try { a.volume = 0; } catch (e) {}
-    var go = function(){ hallRampTo(park.v, 900); };
+    var go = function(){ if (!hallParked) hallRampTo(park.v, 900); };
     var p = null;
     try { p = a.play(); } catch (e) {}
     if (p && p.then) p.then(go).catch(function(){}); else go();
   }
 
-  /* 小游戏会 postMessage 告诉我们它开始/停止放音乐 */
-  function hallIframeInGame(){
+  /* 许愿页里的爱心仍在同一个 iframe 内；关掉场景音乐也不接回主会场音乐。 */
+  function hallScenePath(path){ return /(?:^|\/)(?:game|wish)\.html$/.test(path); }
+  function hallIframeInScene(){
     try {
       var h = document.getElementById("hall");
-      return !!h && /game\.html/.test(h.contentWindow.location.pathname);
+      return !!h && hallScenePath(h.contentWindow.location.pathname);
     } catch (e) { return false; }
   }
   window.addEventListener("message", function(e){
+    var hall = document.getElementById("hall");
+    if (!hall || e.origin !== window.location.origin || e.source !== hall.contentWindow) return;
     var d = e.data;
-    if (!d || typeof d !== "object" || !("dshGameBgm" in d)) return;
-    /* 在游戏里关掉游戏音乐 = 此刻安静，别把主会场的曲子顶上来；等回到夜市再淡回来 */
-    if (d.dshGameBgm === "on") hallDuck();
-    else if (!hallIframeInGame()) hallUnduck();
+    if (!d || typeof d !== "object") return;
+    var state = "dshWishBgm" in d ? d.dshWishBgm : d.dshGameBgm;
+    if (state !== "on" && state !== "off") return;
+    if (state === "on") hallDuck();
+    else if (!hallIframeInScene()) hallUnduck();
   });
 
   /* 兜底：没收到消息时，看 iframe 现在停在哪一页 */
@@ -1035,14 +1046,14 @@ var CONFIG = {
     }
     function sync(){
       var u = "";
-      try { u = hall.contentWindow.location.pathname + hall.contentWindow.location.search; } catch (e) { return; }
-      if (/game\.html/.test(u)) hallDuck(); else hallUnduck();
+      try { u = hall.contentWindow.location.pathname; } catch (e) { return; }
+      if (hallScenePath(u)) hallDuck(); else hallUnduck();
     }
     hall.addEventListener("load", sync);
     hall.addEventListener("load", function(){
       /* 主会场就位后，趁空把游戏的曲子先拉下来，点开就是即时的 */
       setTimeout(warmGameBgm, 2500);
-      /* 在 iframe 里点「星星小游戏」的那一下就让它退，不等加载完 */
+      /* 在 iframe 里点小游戏 / 许愿链接的那一下就让它退，不等加载完 */
       try {
         var d = hall.contentDocument;
         if (!d || d.__bgmHooked) return;
@@ -1050,7 +1061,10 @@ var CONFIG = {
         d.addEventListener("click", function(e){
           var t = e.target;
           while (t && t !== d){
-            if (t.tagName === "A" && /game\.html/.test(t.getAttribute("href") || "")){ hallDuck(); return; }
+            if (t.tagName === "A"){
+              var u = new URL(t.getAttribute("href") || "", d.baseURI);
+              if (u.origin === window.location.origin && hallScenePath(u.pathname)){ hallDuck(); return; }
+            }
             t = t.parentNode;
           }
         }, true);

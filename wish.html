@@ -139,6 +139,7 @@
 
 <iframe id="wishSky" title="愿望星空" aria-hidden="true" inert tabindex="-1"></iframe>
 <button id="sceneRetry" type="button" hidden>重新打开星空</button>
+<script src="wish-music.js?v=20261202"></script>
 <script>
 (function(){
   var box = document.getElementById("box");
@@ -331,7 +332,7 @@
   /* Fifth splash opens the preloaded sky in-place: no navigation flash or old mini-hearts. */
   var frame=document.getElementById('wishSky'),sceneReady=false,sceneRequested=false,sceneStarted=false,startSent=false,rippleReady=false,sceneTimer=null,readyTimer=null,attempt=0;
   var reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  function preloadSky(){if(!frame.getAttribute('src'))frame.src='heart3d.html?v=constellation-20261202&embed=1';}
+  function preloadSky(){if(!frame.getAttribute('src'))frame.src='heart3d.html?v=constellation-music-20261202&embed=1';}
   function showSceneError(){if(sceneStarted||!sceneRequested)return;tipText.textContent='星 空 还 在 路 上';document.getElementById('sceneRetry').hidden=false;}
   function armReadyTimeout(){clearTimeout(readyTimer);var id=attempt;readyTimer=setTimeout(function(){if(id===attempt)showSceneError();},9000);}
   function startSky(){
@@ -341,17 +342,23 @@
   }
   addEventListener('message',function(e){
     if(e.source!==frame.contentWindow||(location.protocol!=='file:'&&e.origin!==location.origin)||!e.data)return;
+    if(e.data.type==='wish-heart-back'&&sceneStarted){
+      clearTimeout(sceneTimer);clearTimeout(readyTimer);sceneRequested=false;sceneStarted=false;startSent=false;rippleReady=false;attempt++;
+      thrown=0;pending=0;busy=false;resetLamps();updateTip();document.getElementById('wrap').hidden=false;for(const id of ['head','tip','back'])document.getElementById(id).hidden=false;
+      document.body.classList.remove('scene-changing');document.body.dataset.scene='pool';frame.setAttribute('inert','');frame.setAttribute('aria-hidden','true');
+      frame.contentWindow.postMessage({type:'wish-heart-stop'},location.protocol==='file:'?'*':location.origin);document.getElementById('back').focus();return;
+    }
     if(e.data.type==='wish-heart-error'){showSceneError();return;}
     if(e.data.type==='wish-heart-ready'){sceneReady=true;startSky();}
     if(e.data.type==='wish-heart-started'&&sceneRequested&&!sceneStarted){
       sceneStarted=true;clearTimeout(sceneTimer);clearTimeout(readyTimer);document.getElementById('sceneRetry').hidden=true;
       frame.removeAttribute('inert');frame.setAttribute('aria-hidden','false');
       document.body.classList.add('scene-changing');document.body.dataset.scene='transition';
-      setTimeout(function(){document.body.dataset.scene='heart';document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
+      var sceneAttempt=attempt;setTimeout(function(){if(!sceneStarted||sceneAttempt!==attempt)return;document.body.dataset.scene='heart';document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
     }
   });
   document.addEventListener('visibilitychange',function(){if(!document.hidden)startSky();});
-  document.getElementById('sceneRetry').addEventListener('click',function(){attempt++;clearTimeout(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;frame.src='heart3d.html?v=constellation-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
+  document.getElementById('sceneRetry').addEventListener('click',function(){attempt++;clearTimeout(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;frame.src='heart3d.html?v=constellation-music-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
   function openSky(){
     if(sceneRequested)return;sceneRequested=true;document.body.dataset.scene='waiting';preloadSky();
     chimeSound();tipText.textContent='愿 望 正 在 亮 起';
