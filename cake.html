@@ -205,4 +205,4 @@ for(let row=0;row<3;row++){
 action.addEventListener('click',advance);restart.addEventListener('click',resetScene);for(const button of [action,restart])button.addEventListener('keydown',event=>{if(event.repeat&&(event.key==='Enter'||event.key===' '))event.preventDefault();});reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)clearCelebration();});
 window.addEventListener('pagehide',()=>{interrupted=busy;disposed=true;clearWork();});window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;if(interrupted){resetScene();}else{busy=false;render();}interrupted=false;}});render();
 })();
-</script><script src="cake-music.js?v=20261202"></script></body></html>
+</script><script src="cake-music.js?v=20261203-start9"></script></body></html>

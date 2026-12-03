@@ -74,17 +74,61 @@ function showStep(next, focus=true) {
  renderSky();
  if(focus) { const title=$(next).querySelector('h2');title.focus({preventScroll:true});if(window.matchMedia('(orientation: portrait)').matches || ['write','preview'].includes(next)) $('desk-panel').scrollIntoView({block:next==='write'?'start':'nearest',behavior:motion.matches?'auto':'smooth'}); }
 }
+function fitStarLabels(root){
+ const stage=$('sky-stage');if(!stage||!root)return;
+ const box=stage.getBoundingClientRect();if(!box.width)return;
+ const items=[...root.children].filter(b=>b.lastElementChild);
+ if(!items.length)return;
+ const centre=b=>{const r=b.querySelector('.spark').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
+ const points=new Map(items.map(b=>[b.dataset.theme,centre(b)]));
+ const order=draft.order.filter(id=>points.has(id));
+ const segs=[];
+ if(order.length>1){for(let i=0;i<order.length;i++){const a=points.get(order[i]),c=points.get(order[(i+1)%order.length]);if(a&&c&&(i<order.length-1||order.length>2))segs.push([a,c]);}}
+ const focus=order.length?order.map(id=>points.get(id)):[...points.values()];
+ const cx=focus.reduce((s,p)=>s+p.x,0)/focus.length;
+ const crosses=(rect,seg)=>{
+  for(let k=0;k<=32;k++){
+   const x=seg[0].x+(seg[1].x-seg[0].x)*k/32,y=seg[0].y+(seg[1].y-seg[0].y)*k/32;
+   if(x>rect.left-3&&x<rect.right+3&&y>rect.top-3&&y<rect.bottom+3)return true;
+  }
+  return false;
+ };
+ items.forEach(b=>{
+  const p=points.get(b.dataset.theme);
+  const pref=p.x<=cx?'left':'right';
+  let best=null;
+  const label=b.lastElementChild;
+  [pref,pref==='left'?'right':'left'].forEach(side=>{
+   [36,50,64].forEach(dx=>{
+    [0,-10,10,-20,20,-30,30,-40,40].forEach(dy=>{
+     b.dataset.side=side;
+     label.style.setProperty('--dx',dx+'px');
+     label.style.setProperty('--dy',dy+'px');
+     const rect=label.getBoundingClientRect();
+     const outside=rect.left<box.left+2||rect.right>box.right-2||rect.top<box.top+2||rect.bottom>box.bottom-2;
+     const hits=segs.reduce((n,seg)=>n+(crosses(rect,seg)?1:0),0);
+     const score=hits*100+(outside?1000:0)+(side===pref?0:6)+Math.abs(dy)*0.15+(dx-36)*0.1;
+     if(!best||score<best.score)best={side,dx,dy,score};
+    });
+   });
+  });
+  b.dataset.side=best.side;
+  label.style.setProperty('--dx',best.dx+'px');
+  label.style.setProperty('--dy',best.dy+'px');
+ });
+}
 function renderSky() {
  const root=$('theme-stars');root.replaceChildren();
  THEMES.forEach(t=>{
   const chosen=draft.selected.includes(t.id), linked=draft.order.includes(t.id);
   const b=el('button',undefined,'theme-star'+(linked?' linked':'')+(['connect','write','preview','done'].includes(step)&&!chosen?' dim':''));
-  b.type='button';b.dataset.theme=t.id;b.style.left=t.x+'%';b.style.top=t.y+'%';b.setAttribute('aria-pressed',String(chosen));
+  b.type='button';b.dataset.theme=t.id;b.style.left=t.x+'%';b.style.top=t.y+'%';b.dataset.side=t.x<50?'left':'right';b.setAttribute('aria-pressed',String(chosen));
   b.setAttribute('aria-label',t.name+(step==='connect'?(linked?'，已连线':'，点击连线'):(chosen?'，已选择':'，选择主题星')));
   b.append(el('span','✦','spark'),el('span',t.name+(step==='connect'&&linked?' · '+(draft.order.indexOf(t.id)+1):'')));
   b.disabled=!['choose','connect'].includes(step)|| (step==='connect'&&(!chosen||linked));
   b.addEventListener('click',()=>{ if(step==='choose') toggleStar(t.id);else if(step==='connect') connectStar(t.id); });root.append(b);
  });
+ fitStarLabels(root);
  // Shared geometry keeps legacy three-star maps open and closes completed four-star maps.
  $('constellation').setAttribute('d',constellationPath(draft));
  document.body.classList.toggle('constellation-ready',draft.order.length===starCount(draft));
@@ -280,7 +324,7 @@ $('repair-storage').addEventListener('click',()=>{
  const next=emptyStore();if(validDraft(draft)&&step!=='welcome'&&step!=='done')next.draft=JSON.parse(JSON.stringify(draft));commit(next,'本机存档已重建；请保留刚下载的原始备份。');corruptRaw=null;storageBroken=false;$('repair-storage').hidden=true;
  }catch(error){status('备份或重建失败，原记录未被主动清除。请继续使用下载留存。');}
 });
-window.addEventListener('resize',()=>{if(step==='choose')renderFloat();});
+window.addEventListener('resize',()=>{if(step==='choose')renderFloat();fitStarLabels($('theme-stars'));});
 document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;lastFrame=0;if(lineFrame)cancelAnimationFrame(lineFrame);lineFrame=0;lineLast=0;}else{if(flight)frame=requestAnimationFrame(tickFlight);if(lineAnimating)lineFrame=requestAnimationFrame(tickLine);}});
 motion.addEventListener('change',()=>{if(motion.matches){clearLine();if(flight)finishFlight();}});
 window.addEventListener('pagehide',()=>{clearLine();if(flight)finishFlight();if(frame)cancelAnimationFrame(frame);frame=0;lastFrame=0;if(txtURL){URL.revokeObjectURL(txtURL);txtURL=null;}});
