@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>写给你的信</title>
 <link rel="stylesheet" href="style.css">
+<style>
+.paper p{opacity:1;transform:none;animation:none}
+.ink-char{opacity:0;transition:opacity .18s ease;color:inherit}
+.ink-char.written{opacity:1}
+.letter-tools{display:flex;justify-content:flex-end;margin-bottom:20px;min-height:33px}
+#read-all{font:inherit;font-size:13px;color:#756044;border:1px solid #bca47e;background:transparent;border-radius:4px;padding:7px 12px;cursor:pointer}
+#read-all:focus-visible{outline:2px solid #967141;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.ink-char{transition:none}}
+</style>
 </head>
 <body>
 <canvas id="sky"></canvas>
@@ -12,6 +21,7 @@
 
 <div class="letter-stage">
   <article class="paper">
+    <div class="letter-tools"><button id="read-all" type="button" hidden>直接看全文</button></div>
     <h1>给 你</h1>
     <p>这封信我想了很久要不要写。写下来好像有点郑重，可这一年里，确实有好多话没找到合适的时候说。</p>
     <p>先说最重要的：生日快乐。希望这一天你过得松弛一点，不用赶任何事，想睡就睡，想吃什么就去吃，谁都别来烦你。</p>
@@ -43,6 +53,33 @@
   }
   addEventListener('resize', function(){ resize(); draw(); });
   resize(); draw();
+  // Keep complete text and line boxes in place while the ink appears.
+  var paragraphs = Array.from(document.querySelectorAll('.paper p'));
+  var motion = matchMedia('(prefers-reduced-motion: reduce)');
+  var button = document.getElementById('read-all');
+  var letters = [], cursor = 0, timer = 0, stopped = false;
+  function finish(){
+    stopped = true; clearTimeout(timer);
+    paragraphs.forEach(function(p){p.removeAttribute('aria-label');p.textContent=p.dataset.fullText;});
+    button.hidden = true;
+  }
+  paragraphs.forEach(function(p){
+    var text=p.textContent;p.dataset.fullText=text;p.setAttribute('aria-label',text);p.textContent='';
+    Array.from(text).forEach(function(char){var span=document.createElement('span');span.className='ink-char';span.setAttribute('aria-hidden','true');span.textContent=char;p.appendChild(span);letters.push(span);});
+  });
+  function writeNext(){
+    if(stopped||document.hidden)return;
+    if(cursor>=letters.length){finish();return;}
+    var span=letters[cursor++];span.classList.add('written');
+    timer=setTimeout(writeNext,/[，。！？：；]/.test(span.textContent)?180:32);
+  }
+  button.addEventListener('click',finish);
+  function motionChanged(){if(motion.matches)finish();}
+  motion.addEventListener('change',motionChanged);
+  document.addEventListener('visibilitychange',function(){clearTimeout(timer);if(!document.hidden&&!stopped)writeNext();});
+  addEventListener('pagehide',function(){clearTimeout(timer);});
+  addEventListener('pageshow',function(e){if(e.persisted&&!stopped)writeNext();});
+  if(motion.matches)finish();else{button.hidden=false;timer=setTimeout(writeNext,400);}
 })();
 </script>
 </body>

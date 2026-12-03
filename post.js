@@ -14,7 +14,11 @@ const STEPS = ['welcome','choose','connect','write','preview','done'];
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const node=document.createElement(tag); if(text!==undefined) node.textContent=text; if(cls) node.className=cls; return node; };
 const theme = id => THEMES.find(t=>t.id===id);
-const empty = () => ({selected:[],notes:{},order:[],body:'',seal:'star',constellationName:'',step:'choose'});
+const starCount = letter => letter.starCount === 4 ? 4 : 3;
+const starWord = letter => starCount(letter) === 4 ? '四' : '三';
+const closedConstellation = letter => starCount(letter) === 4 && letter.order.length === 4;
+const constellationPath = letter => letter.order.map((id,i)=>{const t=theme(id);return (i?'L':'M')+(t.x*10)+' '+(t.y*5);}).join(' ') + (closedConstellation(letter)?' Z':'');
+const empty = () => ({starCount:4,selected:[],notes:{},order:[],body:'',seal:'star',constellationName:'',step:'choose'});
 const suggestedName = letter => letter.selected.includes('courage')?'小小勇气座':letter.selected.includes('ease')||letter.selected.includes('blank')?'慢慢来座':letter.selected.includes('joy')?'小小欢喜座':'温柔启程座';
 const constellationName = letter => letter.constellationName?.trim() || suggestedName(letter);
 let caret=0, draftUnstored=false;
@@ -26,7 +30,7 @@ let flight=null, frame=0, lastFrame=0, elapsed=0, promptIndex=0, txtURL=null;
 const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const isObj = v => v!==null && typeof v==='object' && !Array.isArray(v);
 function validDraft(v) {
- return isObj(v) && (v.constellationName===undefined || (typeof v.constellationName==='string' && v.constellationName.length<=12)) && Array.isArray(v.selected) && v.selected.length<=3 && new Set(v.selected).size===v.selected.length && v.selected.every(id=>!!theme(id)) && isObj(v.notes) && Object.keys(v.notes).every(id=>!!theme(id) && typeof v.notes[id]==='string' && v.notes[id].length<=120) && Array.isArray(v.order) && v.order.length<=3 && new Set(v.order).size===v.order.length && v.order.every(id=>v.selected.includes(id)) && typeof v.body==='string' && v.body.length<=1200 && Object.hasOwn(SEALS,v.seal) && ['choose','connect','write','preview'].includes(v.step) && (v.step==='choose' || v.selected.length===3) && (!['write','preview'].includes(v.step) || v.order.length===3);
+ return isObj(v) && (v.starCount===undefined || v.starCount===3 || v.starCount===4) && (v.constellationName===undefined || (typeof v.constellationName==='string' && v.constellationName.length<=12)) && Array.isArray(v.selected) && v.selected.length<=starCount(v) && new Set(v.selected).size===v.selected.length && v.selected.every(id=>!!theme(id)) && isObj(v.notes) && Object.keys(v.notes).every(id=>!!theme(id) && typeof v.notes[id]==='string' && v.notes[id].length<=120) && Array.isArray(v.order) && v.order.length<=starCount(v) && new Set(v.order).size===v.order.length && v.order.every(id=>v.selected.includes(id)) && typeof v.body==='string' && v.body.length<=1200 && Object.hasOwn(SEALS,v.seal) && ['choose','connect','write','preview'].includes(v.step) && (v.step==='choose' || v.selected.length===starCount(v)) && (!['write','preview'].includes(v.step) || v.order.length===starCount(v));
 }
 function validLetter(v) {
  return validDraft({...v,step:'preview'}) && typeof v.id==='string' && v.id.length>0 && v.id.length<100 && typeof v.date==='string' && Number.isFinite(Date.parse(v.date));
@@ -64,7 +68,7 @@ function updateCount() { $('mail-count').textContent=String(store.letters.length
 function showStep(next, focus=true) {
  step=next;document.body.dataset.step=next;
  STEPS.forEach(id=>{$(id).hidden=id!==next;});
- $('sky-caption').textContent=next==='connect'?'依次点三颗星，连起「'+constellationName(draft)+'」。':next==='done'?constellationName(draft)+' · 十九岁寄出的微光':'为明年的自己，留下一个小小的星座。';
+ $('sky-caption').textContent=next==='connect'?'依次点'+starWord(draft)+'颗星，连起「'+constellationName(draft)+'」。':next==='done'?constellationName(draft)+' · 十九岁寄出的微光':'为明年的自己，留下一个小小的星座。';
  $('star-float').hidden=next!=='choose';
  if(next==='write') renderPaper();
  renderSky();
@@ -81,16 +85,15 @@ function renderSky() {
   b.disabled=!['choose','connect'].includes(step)|| (step==='connect'&&(!chosen||linked));
   b.addEventListener('click',()=>{ if(step==='choose') toggleStar(t.id);else if(step==='connect') connectStar(t.id); });root.append(b);
  });
- const points=draft.order.map(id=>theme(id));
- // Identical coordinates and click order drive sky, paper and receipt.
- $('constellation').setAttribute('d',points.map((t,i)=>(i?'L':'M')+(t.x*10)+' '+(t.y*5)).join(' '));
- document.body.classList.toggle('constellation-ready',draft.order.length===3);
+ // Shared geometry keeps legacy three-star maps open and closes completed four-star maps.
+ $('constellation').setAttribute('d',constellationPath(draft));
+ document.body.classList.toggle('constellation-ready',draft.order.length===starCount(draft));
  renderFloat();
 }
 function toggleStar(id) {
  if(draft.selected.includes(id)) {draft.selected=draft.selected.filter(x=>x!==id);delete draft.notes[id];}
- else if(draft.selected.length<3) {draft.selected.push(id);draft.notes[id]=theme(id).line;}
- else {$('choose-hint').textContent='已经选好三颗了。可以先取消一颗，再选新的。';return;}
+ else if(draft.selected.length<starCount(draft)) {draft.selected.push(id);draft.notes[id]=theme(id).line;}
+ else {$('choose-hint').textContent='已经选好'+starWord(draft)+'颗了。可以先取消一颗，再选新的。';return;}
  clearLine();$('theme-stars').classList.remove('breathe');draft.order=[];activeStar=draft.selected.includes(id)?id:(draft.selected.at(-1)||null);renderSky();renderNotes();saveDraft();
  const star=[...$('theme-stars').children].find(b=>b.getAttribute('aria-label').startsWith(theme(id).name));if(star)star.focus({preventScroll:true});
 }
@@ -102,6 +105,7 @@ function renderFloat() {
 }
 function renderNotes() {
  const root=$('star-notes');root.replaceChildren();
+ const word=starWord(draft);$('choose').querySelector('.folio').textContent='01 / 选择'+word+'颗星';$('choose').querySelector('h2').textContent='把喜欢的'+word+'个词，留在天空';$('connect').querySelector('h2').textContent='依次点亮这'+word+'颗星';$('desk-dial').textContent=Array(starCount(draft)).fill('✧').join(' · ');
  if(!draft.selected.includes(activeStar))activeStar=draft.selected.at(-1)||null;
  draft.selected.forEach(id=>{const b=el('button',theme(id).name,'note-tab');b.type='button';b.setAttribute('aria-pressed',String(activeStar===id));b.addEventListener('click',()=>{activeStar=id;renderFloat();renderNotes();});root.append(b);});
  const id=activeStar;
@@ -114,15 +118,15 @@ function renderNotes() {
   select.addEventListener('change',()=>{input.hidden=select.value!=='custom';draft.notes[id]=select.value==='preset'?t.line:select.value==='custom'?input.value:'';renderFloat();saveDraft();if(select.value==='custom')input.focus();});
   input.addEventListener('input',()=>{draft.notes[id]=input.value.slice(0,120);renderFloat();saveDraft();});row.dataset.theme=id;row.append(label,select,input);$('star-float').querySelector('.note-row')?.remove();$('star-float').append(row);renderFloat();
  }
- $('selection-count').textContent='已选 '+draft.selected.length+' / 3';$('to-connect').disabled=draft.selected.length!==3;
- $('desk-dial').classList.toggle('lit',draft.selected.length===3);
+ $('selection-count').textContent='已选 '+draft.selected.length+' / '+starCount(draft);$('to-connect').disabled=draft.selected.length!==starCount(draft);
+ $('desk-dial').classList.toggle('lit',draft.selected.length===starCount(draft));
  $('constellation-name').value=draft.constellationName||'';$('constellation-name').placeholder=suggestedName(draft);
 }
 function renderConnections() {
  const root=$('connect-buttons');root.replaceChildren();
  draft.selected.forEach(id=>{const n=draft.order.indexOf(id);const b=el('button',(n<0?'':(n+1)+' · ')+theme(id).name,'quiet');b.disabled=n>=0;b.addEventListener('click',()=>connectStar(id));root.append(b);});
- $('connection-status').textContent=draft.order.length===3?'「'+constellationName(draft)+'」完成。愿这三颗星，陪你向下一岁出发。':'已连 '+draft.order.length+' / 3 颗';
- $('to-write').disabled=draft.order.length!==3;
+ $('connection-status').textContent=draft.order.length===starCount(draft)?'「'+constellationName(draft)+'」完成。愿这'+starWord(draft)+'颗星，陪你向下一岁出发。':'已连 '+draft.order.length+' / '+starCount(draft)+' 颗';
+ $('to-write').disabled=draft.order.length!==starCount(draft);
 }
 function animateLine() {
  if(lineFrame)cancelAnimationFrame(lineFrame);lineFrame=0;lineLast=0;lineElapsed=0;
@@ -132,18 +136,18 @@ function animateLine() {
  path.style.strokeDasharray=String(length);path.style.strokeDashoffset=String(length-previous);lineAnimating=true;
  if(!document.hidden)lineFrame=requestAnimationFrame(tickLine);
 }
-function tickLine(time){if(!lineAnimating)return;if(lineLast)lineElapsed+=time-lineLast;lineLast=time;const path=$('constellation'),length=path.getTotalLength(),points=draft.order.map(theme),a=points.at(-2),b=points.at(-1),segment=Math.hypot((a.x-b.x)*10,(a.y-b.y)*5);path.style.strokeDashoffset=String(segment*(1-Math.min(1,lineElapsed/480)));if(lineElapsed>=480){clearLine();if(draft.order.length===3)$('theme-stars').classList.add('breathe');}else lineFrame=requestAnimationFrame(tickLine);}
+function tickLine(time){if(!lineAnimating)return;if(lineLast)lineElapsed+=time-lineLast;lineLast=time;const path=$('constellation'),length=path.getTotalLength(),points=draft.order.map(theme),previous=points.slice(0,-1).reduce((n,t,i,a)=>i?n+Math.hypot((t.x-a[i-1].x)*10,(t.y-a[i-1].y)*5):n,0),segment=length-previous;path.style.strokeDashoffset=String(segment*(1-Math.min(1,lineElapsed/480)));if(lineElapsed>=480){clearLine();if(draft.order.length===starCount(draft))$('theme-stars').classList.add('breathe');}else lineFrame=requestAnimationFrame(tickLine);}
 function clearLine(){if(lineFrame)cancelAnimationFrame(lineFrame);lineFrame=0;lineAnimating=false;lineLast=0;$('constellation').style.strokeDasharray='';$('constellation').style.strokeDashoffset='';}
-function connectStar(id) {if(!draft.selected.includes(id)||draft.order.includes(id))return;clearLine();draft.order.push(id);renderSky();renderConnections();animateLine();saveDraft();const next=draft.order.length===3?$('to-write'):$('connect-buttons').querySelector('button:not(:disabled)');if(next)next.focus({preventScroll:true});}
+function connectStar(id) {if(!draft.selected.includes(id)||draft.order.includes(id))return;clearLine();draft.order.push(id);renderSky();renderConnections();animateLine();saveDraft();const next=draft.order.length===starCount(draft)?$('to-write'):$('connect-buttons').querySelector('button:not(:disabled)');if(next)next.focus({preventScroll:true});}
 function renderPaper(){
- $('paper-name').textContent=constellationName(draft);const map=$('paper-map');map.replaceChildren();const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',$('constellation').getAttribute('d'));p.setAttribute('fill','none');p.setAttribute('stroke','#c4a06c');p.setAttribute('stroke-width','2');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');map.append(p);draft.selected.forEach(id=>{const t=theme(id),c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',t.x*10);c.setAttribute('cy',t.y*5);c.setAttribute('r','7');c.setAttribute('fill','#d4b47d');map.append(c);});
+ $('paper-name').textContent=constellationName(draft);const map=$('paper-map');map.replaceChildren();const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',constellationPath(draft));$('paper-wishes').setAttribute('aria-label',starWord(draft)+'句星愿');p.setAttribute('fill','none');p.setAttribute('stroke','#c4a06c');p.setAttribute('stroke-width','2');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');map.append(p);draft.selected.forEach(id=>{const t=theme(id),c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',t.x*10);c.setAttribute('cy',t.y*5);c.setAttribute('r','7');c.setAttribute('fill','#d4b47d');map.append(c);});
  const wishes=$('paper-wishes');wishes.replaceChildren();draft.selected.forEach(id=>wishes.append(el('span',theme(id).name+' · '+(draft.notes[id]||'留一处空白'))));
 }
 function populateForm() { $('letter-body').value=draft.body;caret=draft.body.length;$('body-count').textContent=draft.body.length+' / 1200';$('constellation-name').value=draft.constellationName||'';$('constellation-name').placeholder=suggestedName(draft);document.querySelectorAll('[name=seal]').forEach(r=>{r.checked=r.value===draft.seal;});renderPaper(); }
 function fullText(letter) {
  const date=new Date(letter.date||Date.now()).toLocaleString('zh-CN',{hour12:false});
  const nl=String.fromCharCode(10);
- return ['十九岁星空邮局','给二十岁的葛成璐','来自十九岁的我','记录日期：'+date,'',constellationName(letter)+'：'+letter.order.map(id=>theme(id).name).join(' → '),...letter.selected.map(id=>theme(id).name+'：'+(letter.notes[id]||'（留白）')),'',letter.body||'（这封信没有正文，只有一个寄给未来的星座。）','','火漆：'+({star:'星',moon:'月',flower:'花'}[letter.seal]),'愿你带着好奇与自在，慢慢走向喜欢的生活。','','这是一份本机留存，不会自动投递或跨设备同步。'].join(nl);
+ return ['十九岁星空邮局','给二十岁的葛成璐','来自十九岁的我','记录日期：'+date,'',constellationName(letter)+'：'+[...letter.order,...(closedConstellation(letter)?[letter.order[0]]:[])].map(id=>theme(id).name).join(' → '),...letter.selected.map(id=>theme(id).name+'：'+(letter.notes[id]||'（留白）')),'',letter.body||'（这封信没有正文，只有一个寄给未来的星座。）','','火漆：'+({star:'星',moon:'月',flower:'花'}[letter.seal]),'愿你带着好奇与自在，慢慢走向喜欢的生活。','','这是一份本机留存，不会自动投递或跨设备同步。'].join(nl);
 }
 function preview() { $('preview-seal').textContent=SEALS[draft.seal];$('preview-keywords').textContent=constellationName(draft)+' · '+draft.selected.map(id=>theme(id).name).join(' · ');$('preview-text').textContent=fullText(draft);showStep('preview');saveDraft(); }
 function persistLetter(letter) {
@@ -190,7 +194,7 @@ function finishFlight() {
 }
 function showDone() {
  if(!current)return;
- draft={selected:[...current.selected],notes:{...current.notes},order:[...current.order],body:current.body,seal:current.seal,constellationName:constellationName(current),step:'preview'};
+ draft={...(current.starCount===undefined?{}:{starCount:current.starCount}),selected:[...current.selected],notes:{...current.notes},order:[...current.order],body:current.body,seal:current.seal,constellationName:constellationName(current),step:'preview'};
  $('done-title').textContent=current.saved?'星光已经收好':'星光已成，记得下载留存';
  $('done-message').textContent=current.saved?'十九岁的这一刻，已经留好了。愿下一岁的你，仍然喜欢自己的光。':'本机保存尚未成功。信件仍在这页，下载 TXT 后再离开会更稳妥。';
  $('done-keywords').textContent=constellationName(current)+' · '+current.selected.map(id=>theme(id).name).join(' · ');$('retry-save').hidden=!!current.saved;showStep('done');
@@ -228,14 +232,14 @@ function receipt() {
  // Draw the same chosen stars and the same click order; never draw body or notes.
  for(let i=0;i<30;i++){const px=110+(i*173%780),py=430+(i*97%385);x.fillStyle=i%3?'#b8c7df55':'#f1d39777';x.beginPath();x.arc(px,py,i%3?1:2,0,Math.PI*2);x.fill();}
  const pt=id=>{const t=theme(id);return {x:100+t.x*8,y:410+t.y*4.5};};
- x.strokeStyle='#f0d69c';x.lineWidth=3;x.beginPath();current.order.forEach((id,i)=>{const p=pt(id);i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y);});x.stroke();
+ x.strokeStyle='#f0d69c';x.lineWidth=3;x.beginPath();current.order.forEach((id,i)=>{const p=pt(id);i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y);});if(closedConstellation(current))x.closePath();x.stroke();
  current.selected.forEach(id=>{const p=pt(id);x.fillStyle='#f6dda8';x.shadowBlur=20;x.shadowColor='#f8d895';x.beginPath();x.arc(p.x,p.y,7,0,Math.PI*2);x.fill();x.shadowBlur=0;x.font='23px "Songti SC",serif';x.fillText(theme(id).name,p.x,p.y+43);});
  x.fillStyle='#e9c790';x.font='25px "Songti SC",serif';x.fillText(constellationName(current),500,910);x.font='30px "Songti SC",serif';x.fillText(current.selected.map(id=>theme(id).name).join('   ·   '),500,984);
  x.fillStyle='#f6e9cc';x.font='26px "Songti SC",serif';x.fillText('愿你带着自己的光，',500,1090);x.fillText('慢慢走向喜欢的生活。',500,1136);
  x.save();x.translate(195,1138);x.fillStyle='#955457';x.strokeStyle='#d4a37b';x.lineWidth=3;x.beginPath();for(let i=0;i<24;i++){const a=i*Math.PI/12,r=i%2?51:55;i?x.lineTo(Math.cos(a)*r,Math.sin(a)*r):x.moveTo(Math.cos(a)*r,Math.sin(a)*r);}x.closePath();x.fill();x.stroke();x.beginPath();x.arc(0,0,42,0,Math.PI*2);x.stroke();x.fillStyle='#f4d8b2';x.font='43px serif';x.fillText(SEALS[current.seal],0,16);x.restore();
  x.save();x.translate(790,1140);x.rotate(-.15);x.strokeStyle='#c3a472';x.lineWidth=2;x.beginPath();x.arc(0,0,86,0,Math.PI*2);x.stroke();x.beginPath();x.arc(0,0,77,0,Math.PI*2);x.stroke();x.fillStyle='#e9c790';x.font='16px serif';x.fillText('十九岁星空邮局',0,-25);x.font='42px serif';x.fillText(SEALS[current.seal],0,20);x.font='14px serif';x.fillText('19 → 20 · 留存',0,53);x.restore();
  x.fillStyle='#aebed8';x.font='18px sans-serif';x.fillText('19 → 20  /  给下一岁的自己',500,1224);x.font='16px sans-serif';x.fillText('本回执不含信件正文 · 本机留存纪念',500,1267);
- const url=c.toDataURL('image/png');$('receipt-image').src=url;$('receipt-link').href=url;
+ const url=c.toDataURL('image/png');$('receipt-image').alt='葛成璐十九岁星空邮局回执，包含日期、'+starWord(current)+'颗主题星与生日祝福，不含信件正文';$('receipt-image').src=url;$('receipt-link').href=url;
  const ok=requestDownload(url,'葛成璐-十九岁星光回执.png');$('download-status').textContent=ok?'已请求浏览器下载；若未出现文件，可长按图片或右键另存为。':'浏览器未能启动下载。可长按下方图片或右键另存为。';openDialog('receipt-dialog');
  }catch(error){status('PNG 回执生成失败，浏览器可能不支持 Canvas 导出。完整信仍可下载 TXT。');}
 }
@@ -247,16 +251,16 @@ function newLetter() {
 document.querySelector('.back').addEventListener('click',event=>{if(leavingRisksContent()&&!window.confirm('这页还有尚未保存的信。建议先下载 TXT 留存；仍要离开星空邮局吗？'))event.preventDefault();});
 window.addEventListener('beforeunload',event=>{if(leavingRisksContent()){event.preventDefault();event.returnValue='';}});
 $('light').addEventListener('click',newLetter);
-$('resume').addEventListener('click',()=>{if(!store.draft)return;draft=JSON.parse(JSON.stringify(store.draft));renderNotes();renderConnections();populateForm();if(draft.step==='preview')preview();else showStep(draft.step);});
-$('to-connect').addEventListener('click',()=>{if(draft.selected.length!==3)return;showStep('connect');renderConnections();saveDraft();});
+$('resume').addEventListener('click',()=>{if(!store.draft)return;draft=JSON.parse(JSON.stringify(store.draft));const legacy=starCount(draft)!==4;if(legacy){draft.starCount=4;draft.step='choose';}renderNotes();renderConnections();populateForm();if(draft.step==='preview')preview();else showStep(draft.step);if(legacy){saveDraft();status('旧草稿文字与星愿已保留；再选一颗星，补齐四颗后继续。');}});
+$('to-connect').addEventListener('click',()=>{if(draft.selected.length!==starCount(draft))return;showStep('connect');renderConnections();saveDraft();});
 $('back-choose').addEventListener('click',()=>{clearLine();showStep('choose');renderNotes();saveDraft();});
 $('reset-lines').addEventListener('click',()=>{clearLine();$('theme-stars').classList.remove('breathe');draft.order=[];renderSky();renderConnections();saveDraft();});
-$('to-write').addEventListener('click',()=>{if(draft.order.length!==3)return;populateForm();showStep('write');saveDraft();});
+$('to-write').addEventListener('click',()=>{if(draft.order.length!==starCount(draft))return;populateForm();showStep('write');saveDraft();});
 $('back-connect').addEventListener('click',()=>{showStep('connect');renderConnections();saveDraft();});
 $('letter-body').addEventListener('input',event=>{draft.body=event.target.value.slice(0,1200);$('body-count').textContent=draft.body.length+' / 1200';saveDraft();});
 for(const radio of document.querySelectorAll('[name=seal]'))radio.addEventListener('change',()=>{if(radio.checked){draft.seal=radio.value;saveDraft();}});
 const prompts=['最近有什么小事，让你觉得生活还不错？','有什么想尝试的事？不用急着给出答案。','希望明年的自己，仍然保留哪一个习惯？','如果只留一句话，你想对二十岁的自己说什么？'];
-$('constellation-name').addEventListener('input',event=>{draft.constellationName=event.target.value.slice(0,12);renderConnections();$('sky-caption').textContent='依次点三颗星，连起「'+constellationName(draft)+'」。';saveDraft();});
+$('constellation-name').addEventListener('input',event=>{draft.constellationName=event.target.value.slice(0,12);renderConnections();$('sky-caption').textContent='依次点'+starWord(draft)+'颗星，连起「'+constellationName(draft)+'」。';saveDraft();});
 for(const event of ['select','keyup','click','input','blur'])$('letter-body').addEventListener(event,()=>{caret=$('letter-body').selectionStart;});
 for(const b of document.querySelectorAll('[data-starter]'))b.addEventListener('click',()=>{const area=$('letter-body'),start=Math.min(caret,area.value.length),room=1200-area.value.length;if(room<=0){$('prompt-text').textContent='信纸已写满 1200 字，删去一些字后再插入。';return;}const text=b.dataset.starter.slice(0,room);area.setRangeText(text,start,start,'end');caret=area.selectionStart;draft.body=area.value;$('body-count').textContent=draft.body.length+' / 1200';saveDraft();area.focus({preventScroll:true});});
 $('open-old-letter').addEventListener('click',()=>withArchive(()=>{$('read-text').textContent=fullText(current);const link=$('txt-fallback');if(link)link.remove();openDialog('read-dialog');}));

@@ -278,6 +278,19 @@
           if(!node)throw new Error("missing blessing text");
           sc.font=css.fontWeight+" "+css.fontSize+" "+css.fontFamily;
           sc.fillStyle=el===theme?COLORS[index]:"#fff8ed";
+          // A zero-size inline box sits on the real DOM alphabetic baseline. Font
+          // fallback can make Range height differ from Canvas font metrics.
+          var baseline=null,firstTop=0;
+          if(el.insertBefore){
+            var probe=document.createElement("span");
+            probe.setAttribute("aria-hidden","true");
+            probe.style.cssText="display:inline-block;width:0;height:0;padding:0;margin:0;border:0;vertical-align:baseline;letter-spacing:0";
+            try{
+              el.insertBefore(probe,node);
+              var firstRange=document.createRange();firstRange.setStart(node,0);firstRange.setEnd(node,1);
+              firstTop=firstRange.getBoundingClientRect().top;baseline=probe.getBoundingClientRect().top;
+            }finally{if(probe.parentNode)probe.parentNode.removeChild(probe);}
+          }
           for(var j=0;j<node.length;j++){
             var range=document.createRange();range.setStart(node,j);range.setEnd(node,j+1);
             var glyph=range.getBoundingClientRect(),char=node.textContent.charAt(j),metrics=sc.measureText(char);
@@ -285,7 +298,8 @@
             // Use face ascent/descent so every glyph shares the DOM baseline (including punctuation).
             var ascent=metrics.fontBoundingBoxAscent||metrics.actualBoundingBoxAscent||parseFloat(css.fontSize)*.8;
             var descent=metrics.fontBoundingBoxDescent||metrics.actualBoundingBoxDescent||parseFloat(css.fontSize)*.2;
-            sc.fillText(char,glyph.left-rect.left,glyph.top-rect.top+(glyph.height-ascent-descent)/2+ascent);
+            var glyphBaseline=baseline===null?glyph.top+(glyph.height-ascent-descent)/2+ascent:baseline+glyph.top-firstTop;
+            sc.fillText(char,glyph.left-rect.left,glyphBaseline-rect.top);
             glyphs.push({id:glyphs.length,left:Math.max(0,Math.floor(glyph.left-rect.left)),top:Math.max(0,Math.floor(glyph.top-rect.top)),right:Math.min(w,Math.ceil(glyph.left-rect.left+glyph.width)),bottom:Math.min(h,Math.ceil(glyph.top-rect.top+glyph.height))});
           }
         });

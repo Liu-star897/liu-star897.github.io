@@ -157,13 +157,13 @@ body { min-height: 100svh; }
 .desk-panel .actions { margin-top: 9px; gap: 7px; }
 .desk-panel .primary { box-shadow: 0 3px 14px #9b68242a; }
 #choose-hint { color: #786551; }
-.star-notes { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }
+.star-notes { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; margin-top:8px; }
 .note-tab { min-height:36px; border:1px solid #ab9470; background:#f8edda; color:#6d563f; border-radius:2px; padding:4px 13px; }
 .note-tab[aria-pressed=true] { background:#d8c099; box-shadow:0 2px 5px #5d452126; }
 .note-row { width:100%; grid-template-columns:70px 1fr; gap:5px; }
 .note-row label { color:#69543b; }
 .note-row select,.note-row input { min-height:36px; padding:5px 8px; background:#f8eedc; color:#514537; border-color:#af9975; }
-.desk-dial { display:inline-block; font:19px Georgia; letter-spacing:15px; color:#8c77565c; margin:4px 0 0; }
+.desk-dial { display:block; width:fit-content; max-width:100%; font:19px Georgia; letter-spacing:0; word-spacing:8px; color:#8c77565c; margin:4px auto 0; }
 .desk-dial.lit { color:#9b6d23; text-shadow:0 0 12px #c29036; }
 .star-float { position:absolute; z-index:4; width:clamp(150px,34%,230px); padding:9px 13px; background:#f4e9d3f5; color:#62503c; border:1px solid #ddc491; border-radius:2px 8px 3px 2px; box-shadow:0 5px 18px #04091e55; font-size:11px; pointer-events:none; }
 .star-float strong { color:#8a632f; display:block; font-weight:500; font-size:13px; }
@@ -179,7 +179,7 @@ body[data-step=write] .paper { animation:unfold-paper .65s cubic-bezier(.2,.7,.3
 @keyframes unfold-paper { from { transform:translateY(80px) scaleY(.45); opacity:.35; } to { transform:translateY(0) scaleY(1); opacity:1; } }
 .paper { position:relative; isolation:isolate; padding:23px; overflow:hidden; }
 .paper>* { position:relative; }
-#paper-map { position:absolute; inset:15% 10% auto; width:80%; height:60%; opacity:.09; pointer-events:none; z-index:-1; }
+#paper-map { position:absolute; inset:15% 10% auto; width:80%; height:60%; opacity:.3; pointer-events:none; z-index:0; }
 #paper-map path { fill:none; stroke:#c4a06c; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 #paper-map circle { fill:#d4b47d; }
 .paper-wishes { display:flex; flex-wrap:wrap; gap:3px 16px; color:#887963; font-size:10px; border-left:1px solid #b29d7777; padding-left:9px; margin:8px 0 11px; }
@@ -265,7 +265,7 @@ body[data-ritual=ring] #arrival-ring { animation:arrival-ring .65s ease-out both
 @media (max-width:350px) { .sky-stage { min-height:220px;height:220px; } .desk-panel { padding:12px; } .desk-panel h2 { font-size:18px; } .primary,.quiet { font-size:11px; } }
 @media (prefers-reduced-motion:reduce) { *,*:before,*:after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
 
-/* Wish editing belongs beside the active star; the table keeps only three tabs. */
+/* Wish editing stays beside the active star; theme tabs wrap around the table center. */
 body { overflow-x:clip; }
 .sky-stage,.desk-panel { min-width:0; }
 .star-float { pointer-events:auto; width:220px; max-width:68%; }
