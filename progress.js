@@ -1,4 +1,4 @@
-/* 四个会场的探索进度：四个都走完，中间的生日蛋糕才点亮。
+/* 四个会场的到访进度：每个进去看过一次，中间的生日蛋糕就点亮。
    只记在本机 localStorage，不联网、不上传。 */
 (function(){
   var KEY = "birthday.explore.v1";
@@ -20,6 +20,12 @@
   function done(id){ return !!read()[id]; }
   function missing(){ var v = read(); return AREAS.filter(function(a){ return !v[a.id]; }); }
   function all(){ return missing().length === 0; }
+  function markVisit(){
+    var page = window.location.pathname.split("/").pop();
+    AREAS.forEach(function(area){ if (page === area.id + ".html") mark(area.id); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", markVisit, { once: true });
+  else markVisit();
   window.BirthdayProgress = {
     key: KEY, areas: AREAS,
     mark: mark, done: done, missing: missing, all: all

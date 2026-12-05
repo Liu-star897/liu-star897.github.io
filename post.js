@@ -1,6 +1,14 @@
 (() => {
 'use strict';
 const KEY = 'birthday.starPost.v1';
+// 清理交付前的试写记录，仅执行一次；之后新写的信照常保存。
+try {
+ const resetKey = 'birthday.starPost.reset.20261205';
+ if (!localStorage.getItem(resetKey)) {
+  localStorage.removeItem(KEY);
+  localStorage.setItem(resetKey, '1');
+ }
+} catch (error) {}
 const THEMES = [
  {id:'curiosity',name:'好奇',x:21,y:36,line:'愿我还会为没见过的风景停下脚步。'},
  {id:'courage',name:'勇气',x:46,y:17,line:'愿我有勇气，慢慢靠近想做的事。'},
