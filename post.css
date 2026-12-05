@@ -291,7 +291,9 @@ body { overflow-x:clip; }
 /* The light itself sits on each shared sky/paper/receipt coordinate. */
 .theme-star { justify-content:center; }
 .theme-star>.spark { line-height:1; }
-.theme-star>span:last-child { position:absolute; top:50%; transform:translateY(calc(-50% + var(--dy,0px))); white-space:nowrap; line-height:1.15; text-shadow:0 0 6px #050919,0 0 12px #050919,0 2px 8px #030719; }
+.theme-star>span:last-child { position:absolute; top:50%; transform:translateY(calc(-50% + var(--dy,0px))); white-space:nowrap; line-height:1.15; font-size:17px; font-weight:500; letter-spacing:.04em; text-shadow:0 0 6px #050919,0 0 12px #050919,0 2px 8px #030719; }
+@media (orientation:portrait) { .theme-star>span:last-child { font-size:16px; } }
+@media (max-width:350px) { .theme-star>span:last-child { font-size:15px; } }
 .theme-star[data-side=left]>span:last-child { right:calc(50% + var(--dx,36px)); text-align:right; }
 .theme-star[data-side=right]>span:last-child { left:calc(50% + var(--dx,36px)); text-align:left; }
 

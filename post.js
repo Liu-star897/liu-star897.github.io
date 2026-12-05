@@ -99,8 +99,8 @@ function fitStarLabels(root){
   let best=null;
   const label=b.lastElementChild;
   [pref,pref==='left'?'right':'left'].forEach(side=>{
-   [36,50,64].forEach(dx=>{
-    [0,-10,10,-20,20,-30,30,-40,40].forEach(dy=>{
+   [36,50,64,80,96].forEach(dx=>{
+    [0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60].forEach(dy=>{
      b.dataset.side=side;
      label.style.setProperty('--dx',dx+'px');
      label.style.setProperty('--dy',dy+'px');
