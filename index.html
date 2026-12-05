@@ -717,6 +717,9 @@ var CONFIG = {
       return;
     }
 
+    /* 等待密码或点击开始时只画星空，不提前执行结尾动画。 */
+    if (phase !== "burst") return;
+
     /* burst */
     spawnAcc += 2.4 * dt;
     if (spawnAcc >= 1 && meteors.length < 120){ spawnAcc -= 1; spawnMeteor(); }
@@ -1200,10 +1203,13 @@ var CONFIG = {
   function submit(){
     var v = inp.value.replace(/\D/g, "");
     if (v === CONFIG.answer || v === CONFIG.answerAlt){
-      /* 密码这一下也是用户手势：在这里起播，才不会被当成自动播放拦掉 */
-      playBgm();
-      armHallBgm();
-      startShow();
+      /* 密码只打开原来的开场；音乐和动画仍由「点击开始」触发。 */
+      if (document.getElementById("gate").classList.contains("gone")) return;
+      inp.blur();
+      document.getElementById("gate").classList.add("gone");
+      document.getElementById("gate").style.display = "none";
+      tapEl.style.display = "flex";
+      tPhase = 0;
     } else {
       err.classList.add("show");
       inp.classList.remove("shake");
@@ -1227,7 +1233,7 @@ var CONFIG = {
   var tapEl = document.getElementById("tap");
   if (tapEl){
     tapEl.addEventListener("click", function(){
-      if (tapEl.classList.contains("gone")) return;
+      if (tapEl.classList.contains("gone") || (CONFIG.needCode && !document.getElementById("gate").classList.contains("gone"))) return;
       tapEl.classList.add("gone");
       setTimeout(function(){ tapEl.style.display = "none"; }, 950);
       /* 必须在这个点击里立刻起播：晚几秒再播放，浏览器会当成自动播放给拦掉 */
