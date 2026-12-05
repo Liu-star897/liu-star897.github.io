@@ -86,6 +86,27 @@
   #fade{position:fixed;inset:0;background:#05070f;opacity:0;pointer-events:none;
         transition:opacity .4s;z-index:9}
   #fade.on{opacity:1}
+
+  /* 蛋糕要四个区域都走过才点得亮 */
+  .cake-entry.locked{opacity:.72}
+  .cake-entry.locked .tag{color:#c8c0ae;border-color:rgba(200,190,170,.22)}
+  .cake-entry.locked .tag::after{content:" · 待解锁";opacity:.75;letter-spacing:.06em}
+  #list .cake-entry.locked{color:#a9b4c8;border-color:rgba(160,180,220,.22)}
+  #list .cake-entry.locked::after{content:" · 待解锁";font-size:.82em;letter-spacing:.1em;opacity:.8}
+  #lock-tip{position:fixed;left:50%;bottom:12%;transform:translate(-50%,10px);z-index:12;
+        max-width:min(86vw,420px);padding:13px 20px;border-radius:14px;text-align:center;
+        font-size:clamp(12px,2.4vw,14px);letter-spacing:.1em;line-height:1.7;color:#ffe9c4;
+        background:rgba(12,16,28,.92);border:1px solid rgba(255,206,150,.34);
+        box-shadow:0 12px 34px rgba(0,0,0,.5);backdrop-filter:blur(6px);
+        opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+  #lock-tip.on{opacity:1;transform:translate(-50%,0)}
+  #lock-tip b{display:block;font-weight:400;color:#f0cd92;margin-bottom:4px}
+  #lock-tip i{font-style:normal;color:#a9b4c8;font-size:.92em}
+  /* 竖屏时列表占了下半屏，提示改到上面，别压住按钮 */
+  @media (orientation: portrait){
+    #lock-tip{bottom:auto;top:calc(50% - 150px);transform:translate(-50%,-10px)}
+    #lock-tip.on{transform:translate(-50%,0)}
+  }
 </style>
 </head>
 <body>
@@ -124,6 +145,8 @@
 <button id="music" title="音乐">♪</button>
 <audio id="bgm" src="bgm/me-you-128.mp3" loop preload="none"></audio>
 <div id="fade"></div>
+<div id="lock-tip" role="status" aria-live="polite"><b>中间这块蛋糕，要先把四个区域都走一遍</b><i id="lock-left"></i></div>
+<script src="progress.js?v=20261205"></script>
 <script>
 (function(){
   var bgm = document.getElementById("bgm");
@@ -172,6 +195,45 @@
       }
     });
   }
+
+  /* ---------- 中间的蛋糕：四个区域都走过才点亮 ---------- */
+  (function(){
+    var P = window.BirthdayProgress;
+    var entries = document.querySelectorAll(".cake-entry");
+    var tip = document.getElementById("lock-tip");
+    var left = document.getElementById("lock-left");
+    var timer = 0;
+    if (!P || !entries.length) return;
+
+    function paint(){
+      var miss = P.missing();
+      var open = miss.length === 0;
+      for (var i = 0; i < entries.length; i++) entries[i].classList.toggle("locked", !open);
+      if (left){
+        left.textContent = open
+          ? ""
+          : "还差：" + miss.map(function(a){ return a.name; }).join(" · ");
+      }
+      return open;
+    }
+
+    function flash(){
+      if (!tip) return;
+      tip.classList.add("on");
+      clearTimeout(timer);
+      timer = setTimeout(function(){ tip.classList.remove("on"); }, 3200);
+    }
+
+    for (var i = 0; i < entries.length; i++){
+      entries[i].addEventListener("click", function(e){
+        if (paint()) return;          /* 已解锁：交给下面原来的跳转逻辑 */
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        flash();
+      }, true);
+    }
+    paint();
+  })();
 
   var links = document.querySelectorAll("a.hot, #list a");
   for (var i = 0; i < links.length; i++){

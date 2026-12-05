@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>星星小游戏</title>
+<script src="progress.js?v=20261205"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;overflow:hidden;background:#05080f}
@@ -1356,6 +1357,7 @@ function update(dt){
   if (sank) return die(true);
   if (player.x + player.w > W2.end - 52 && state === "play"){
     state = "win"; winT = 0; doorOpen = 0; SFX.win();
+    try { if (window.BirthdayProgress) window.BirthdayProgress.mark("game"); } catch (e) {}
   }
 }
 

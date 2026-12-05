@@ -67,6 +67,7 @@ function saveDraft() {
 function updateCount() { $('mail-count').textContent=String(store.letters.length);$('resume').hidden=!store.draft; }
 function showStep(next, focus=true) {
  step=next;document.body.dataset.step=next;
+ if(next==='done'){try{if(window.BirthdayProgress)window.BirthdayProgress.mark('post');}catch(e){}}
  STEPS.forEach(id=>{$(id).hidden=id!==next;});
  $('sky-caption').textContent=next==='connect'?'依次点'+starWord(draft)+'颗星，连起「'+constellationName(draft)+'」。':next==='done'?constellationName(draft)+' · 十九岁寄出的微光':'为明年的自己，留下一个小小的星座。';
  $('star-float').hidden=next!=='choose';

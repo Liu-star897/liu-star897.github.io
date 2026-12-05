@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>写给你的信</title>
+<script src="progress.js?v=20261205"></script>
 <link rel="stylesheet" href="style.css">
 <style>
 .paper p{opacity:1;transform:none;animation:none}
@@ -61,6 +62,7 @@
   var letters = [], cursor = 0, timer = 0, stopped = false;
   function finish(){
     stopped = true; clearTimeout(timer);
+    try { if (window.BirthdayProgress) window.BirthdayProgress.mark("letter"); } catch (e) {}
     paragraphs.forEach(function(p){p.removeAttribute('aria-label');p.textContent=p.dataset.fullText;});
     button.hidden = true;
   }
