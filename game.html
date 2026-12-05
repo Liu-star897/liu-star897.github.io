@@ -194,6 +194,7 @@ var cloudSeaImg = slot("img/cloudsea.png?v=1"); /* 天空浮岛脚下的夜空�
 var cloudTile = null; /* 云海贴图的「顶上淡出」副本，第一次用到时烘一次 */
 
 var cloudImg = slot("img/cloud.png");     /* 云台（横向拉伸到平台宽度） */
+var castleImg = slot("img/castle.webp?v=1"); /* 终点城堡：放进去就替换掉代码画的那座 */
 var mobImgs = {
   walk:  slot("img/mob-walk.png"),        /* 红蘑菇：普通巡逻 */
   hop:   slot("img/mob-hop.png"),         /* 橙蘑菇：跳跳菇 */
@@ -2093,6 +2094,31 @@ function drawCastle(){
   var x = W2.end - camX;
   if (x < -520 || x > W + 620) return;
   var base = W2.endY;
+
+  /* 有贴图就用贴图：底部台阶压在站立面上，门里那道光跟着 doorOpen 变亮 */
+  if (castleImg.ok && castleImg.width){
+    var cw = 300;                                  /* 世界单位宽，跟原来代码画的城堡差不多大 */
+    var chh = cw * (castleImg.height / castleImg.width);
+    var cx0 = x - cw / 2;
+    var cy0 = base - chh + 8;                      /* +8：台阶贴住地面，不留缝 */
+    if (doorOpen > 0){
+      var glow = ctx.createRadialGradient(x, base - chh * 0.28, 4, x, base - chh * 0.28, chh * 0.42);
+      glow.addColorStop(0, "rgba(255,226,150," + (0.55 * doorOpen) + ")");
+      glow.addColorStop(1, "rgba(255,200,120,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.ellipse(x, base - chh * 0.28, chh * 0.34, chh * 0.30, 0, 0, 7); ctx.fill();
+    }
+    ctx.drawImage(castleImg, cx0, cy0, cw, chh);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 20px -apple-system,'PingFang SC',sans-serif";
+    ctx.fillStyle = "#fff6e2";
+    ctx.shadowColor = "rgba(255,200,120,.9)";
+    ctx.shadowBlur = 12;
+    ctx.fillText(LEVEL.castle, x, base - chh * 0.50);
+    ctx.restore();
+    return;
+  }
 
   ctx.fillStyle = "rgba(60,40,30,.16)";
   ctx.beginPath(); ctx.ellipse(x, base + 12, 250, 14, 0, 0, 7); ctx.fill();
