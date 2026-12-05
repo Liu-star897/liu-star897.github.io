@@ -102,18 +102,20 @@ function fitStarLabels(root){
   }
   return false;
  };
+ // Measure labels together; candidate placement below uses the same geometry
+ // without forcing a style/layout flush for every side/offset combination.
+ items.forEach(b=>{b.dataset.side='right';b.lastElementChild.style.setProperty('--dx','0px');b.lastElementChild.style.setProperty('--dy','0px');});
+ const labels=new Map(items.map(b=>[b,b.lastElementChild.getBoundingClientRect()]));
  items.forEach(b=>{
-  const p=points.get(b.dataset.theme);
+  const p=points.get(b.dataset.theme),base=labels.get(b);
   const pref=p.x<=cx?'left':'right';
   let best=null;
   const label=b.lastElementChild;
   [pref,pref==='left'?'right':'left'].forEach(side=>{
    [36,50,64,80,96].forEach(dx=>{
     [0,-10,10,-20,20,-30,30,-40,40,-50,50,-60,60].forEach(dy=>{
-     b.dataset.side=side;
-     label.style.setProperty('--dx',dx+'px');
-     label.style.setProperty('--dy',dy+'px');
-     const rect=label.getBoundingClientRect();
+     const left=side==='left'?base.left-dx-base.width:base.left+dx;
+     const rect={left,right:left+base.width,top:base.top+dy,bottom:base.bottom+dy};
      const outside=rect.left<box.left+2||rect.right>box.right-2||rect.top<box.top+2||rect.bottom>box.bottom-2;
      const hits=segs.reduce((n,seg)=>n+(crosses(rect,seg)?1:0),0);
      const score=hits*100+(outside?1000:0)+(side===pref?0:6)+Math.abs(dy)*0.15+(dx-36)*0.1;

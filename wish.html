@@ -225,15 +225,19 @@
   var celebration=document.getElementById("wishCelebration"),fireworks=document.getElementById("wishFireworks"),blessing=document.getElementById("wishBlessing");
   var theme=document.getElementById("wishTheme"),sentence=document.getElementById("wishSentence");
   var COLORS=["#ffe0a3","#ffc2a9","#bfe5e3","#c7c9ff","#f3c8e2"],SHAPES=["round","petal","twin","fan","star"];
-  var effectTimers=new Set(),letterRAF=0,letterToken=0,letterIndex=-1;
+  var effectTimers=new Map(),effectsPaused=document.hidden,letterRAF=0,letterToken=0,letterIndex=-1;
   var MAX_LETTER_PARTICLES=3200,MAX_LETTER_FRAMES=360;
-  function later(fn, ms){var id=attempt,timer=setTimeout(function(){effectTimers.delete(timer);if(id===attempt)fn();},ms);effectTimers.add(timer);return timer;}
+  function armEffect(timer){if(effectsPaused)return;timer.due=performance.now()+timer.remaining;timer.id=setTimeout(function(){effectTimers.delete(timer);if(timer.attempt===attempt)timer.fn();},timer.remaining);}
+  function later(fn, ms){var timer={fn:fn,remaining:ms,due:0,id:null,attempt:attempt};effectTimers.set(timer,true);armEffect(timer);return timer;}
+  function cancelLater(timer){if(!timer)return;clearTimeout(timer.id);effectTimers.delete(timer);}
+  function pauseEffects(){if(effectsPaused)return;effectsPaused=true;var now=performance.now();effectTimers.forEach(function(_,timer){clearTimeout(timer.id);timer.id=null;if(timer.due)timer.remaining=Math.max(0,timer.due-now);});}
+  function resumeEffects(){if(!effectsPaused)return;effectsPaused=false;effectTimers.forEach(function(_,timer){armEffect(timer);});}
   function clearEffects(){
     letterToken++;if(letterRAF){cancelAnimationFrame(letterRAF);letterRAF=0;}
     celebration.dataset.handoff="false";fireworks.textContent="";celebration.dataset.particles="0";celebration.dataset.lettering="idle";celebration.dataset.letterProgress="0";
   }
   function hideBlessing(){celebration.dataset.departing="false";letterIndex=-1;blessing.dataset.visible="false";blessing.setAttribute("aria-hidden","true");celebration.dataset.active="false";clearEffects();}
-  function cancelEffects(){effectTimers.forEach(function(timer){clearTimeout(timer);});effectTimers.clear();hideBlessing();fx.textContent="";}
+  function cancelEffects(){effectTimers.forEach(function(_,timer){clearTimeout(timer.id);});effectTimers.clear();hideBlessing();fx.textContent="";}
   function riseWish(index){
     celebration.dataset.active="true";celebration.dataset.wish=String(index+1);celebration.dataset.shape=SHAPES[index];
     celebration.style.setProperty("--wish-color",COLORS[index]);
@@ -458,7 +462,7 @@
     if (!actx){
       try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
     }
-    if (actx.state === "suspended"){ try { actx.resume(); } catch (e) {} }
+    if (actx.state === "suspended"&&!document.hidden){ try { actx.resume().catch(function(){}); } catch (e) {} }
     return actx;
   }
 
@@ -559,7 +563,7 @@
   var reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function preloadSky(){if(!frame.getAttribute('src'))frame.src='heart3d.html?v=constellation-music-20261202&embed=1';}
   function showSceneError(){if(sceneStarted||!sceneRequested)return;tipText.textContent='星 空 还 在 路 上';document.getElementById('sceneRetry').hidden=false;}
-  function armReadyTimeout(){clearTimeout(readyTimer);var id=attempt;readyTimer=setTimeout(function(){if(id===attempt)showSceneError();},9000);}
+  function armReadyTimeout(){cancelLater(readyTimer);var id=attempt;readyTimer=later(function(){if(id===attempt)showSceneError();},9000);}
   function startSky(){
     if(!sceneRequested||!sceneReady||!rippleReady||sceneStarted||startSent||document.hidden)return;
     startSent=true;frame.contentWindow.postMessage({type:'wish-heart-start'},location.protocol==='file:'?'*':location.origin);
@@ -568,7 +572,7 @@
   addEventListener('message',function(e){
     if(e.source!==frame.contentWindow||(location.protocol!=='file:'&&e.origin!==location.origin)||!e.data)return;
     if(e.data.type==='wish-heart-back'&&sceneStarted){
-      clearTimeout(sceneTimer);clearTimeout(readyTimer);sceneRequested=false;sceneStarted=false;startSent=false;rippleReady=false;attempt++;
+      cancelLater(sceneTimer);cancelLater(readyTimer);sceneRequested=false;sceneStarted=false;startSent=false;rippleReady=false;attempt++;
       thrown=0;pending=0;busy=false;resetLamps();updateTip();document.getElementById('sceneRetry').hidden=true;document.getElementById('wrap').hidden=false;for(const id of ['head','tip','back'])document.getElementById(id).hidden=false;
       document.body.classList.remove('scene-changing');document.body.dataset.scene='pool';frame.setAttribute('inert','');frame.setAttribute('aria-hidden','true');
       frame.contentWindow.postMessage({type:'wish-heart-stop'},location.protocol==='file:'?'*':location.origin);document.getElementById('back').focus();return;
@@ -576,18 +580,20 @@
     if(e.data.type==='wish-heart-error'){showSceneError();return;}
     if(e.data.type==='wish-heart-ready'){sceneReady=true;startSky();}
     if(e.data.type==='wish-heart-started'&&sceneRequested&&startSent&&rippleReady&&!sceneStarted){
-      sceneStarted=true;clearTimeout(sceneTimer);clearTimeout(readyTimer);document.getElementById('sceneRetry').hidden=true;
+      sceneStarted=true;cancelLater(sceneTimer);cancelLater(readyTimer);document.getElementById('sceneRetry').hidden=true;
       frame.removeAttribute('inert');frame.setAttribute('aria-hidden','false');
       document.body.classList.add('scene-changing');document.body.dataset.scene='transition';
-      var sceneAttempt=attempt;setTimeout(function(){if(!sceneStarted||sceneAttempt!==attempt)return;document.body.dataset.scene='heart';hideBlessing();document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
+      var sceneAttempt=attempt;later(function(){if(!sceneStarted||sceneAttempt!==attempt)return;document.body.dataset.scene='heart';hideBlessing();document.getElementById('wrap').hidden=true;for(const id of ['head','tip','back']){document.getElementById(id).hidden=true;}frame.focus();},reduced.matches?60:1850);
     }
   });
   function stopLetteringReadable(){var active=celebration.dataset.active==='true'&&letterIndex>=0;clearEffects();if(active)revealBlessing(letterIndex);}
-  document.addEventListener('visibilitychange',function(){if(document.hidden){document.body.classList.add('effects-paused');stopLetteringReadable();}else{document.body.classList.remove('effects-paused');startSky();}});
+  function visibility(){if(document.hidden){document.body.classList.add('effects-paused');pauseEffects();stopLetteringReadable();if(actx&&actx.state==='running')actx.suspend().catch(function(){});}else{document.body.classList.remove('effects-paused');resumeEffects();if(actx)audio();startSky();}}
+  document.addEventListener('visibilitychange',visibility);visibility();
   addEventListener('resize',stopLetteringReadable);
   if(reduced.addEventListener)reduced.addEventListener('change',function(){if(reduced.matches)stopLetteringReadable();});
-  addEventListener('pagehide',function(){attempt++;clearTimeout(sceneTimer);clearTimeout(readyTimer);cancelEffects();});
-  document.getElementById('sceneRetry').addEventListener('click',function(){if(!sceneRequested||sceneStarted)return;attempt++;cancelEffects();clearTimeout(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;rippleReady=true;frame.src='heart3d.html?v=constellation-music-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
+  addEventListener('pagehide',function(e){if(e.persisted){pauseEffects();return;}attempt++;cancelLater(sceneTimer);cancelLater(readyTimer);cancelEffects();});
+  addEventListener('pageshow',function(e){if(e.persisted)visibility();});
+  document.getElementById('sceneRetry').addEventListener('click',function(){if(!sceneRequested||sceneStarted)return;attempt++;cancelEffects();cancelLater(sceneTimer);armReadyTimeout();sceneReady=false;startSent=false;rippleReady=true;frame.src='heart3d.html?v=constellation-music-20261202&embed=1&retry='+Date.now();document.getElementById('sceneRetry').hidden=true;tipText.textContent='正 在 打 开 星 空';});
   function openSky(){
     if(sceneRequested)return;sceneRequested=true;document.body.dataset.scene='waiting';preloadSky();
     tipText.textContent='愿望已收下 · 让星空替你珍藏';

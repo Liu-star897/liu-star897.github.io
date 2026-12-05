@@ -39,6 +39,7 @@
   .mbtn.off{opacity:.4}
   #pads{position:absolute;inset:0;pointer-events:none;z-index:5;transition:opacity .3s}
   #pads.hide{opacity:0;pointer-events:none}
+  #pads.hide .pad{pointer-events:none}
   .pad{position:absolute;bottom:5%;width:clamp(54px,8.4vh,74px);height:clamp(54px,8.4vh,74px);
        display:flex;flex-direction:column;align-items:center;justify-content:center;
        font-size:21px;line-height:1;color:#fff6e6;
@@ -185,7 +186,7 @@ function slot(src){
   im.src = src;
   return im;
 }
-var bgSkyImg = slot("img/bg-sky.jpg");    /* 最远层：夜空 / 星月 */
+/* 夜空只由 CSS 请求和绘制，避免为未使用的 Image 再下载一个不同 URL。 */
 
 /* 三张环境贴图：放进去就自动替换掉代码画的渐变，没放就还走渐变（不会白屏）。
    都会按【世界坐标】横向平铺，竖向按要填的高度拉伸。 */
@@ -768,9 +769,13 @@ var airJumps = 1, combo = 0, fxs = [], comboFx = { t: 0, n: 0 };
 var shield = 0, shieldFx = 0;   /* 护盾：一次免死 */
 
 function segAt(x){
-  for (var i = 0; i < W2.segs.length; i++){
-    var s = W2.segs[i];
-    if (x >= s.x0 && x < s.x1) return s;
+  /* 地形按 x0 递增且不重叠；保留 [x0,x1) 和缺口返回 null 的语义。 */
+  var lo = 0, hi = W2.segs.length - 1;
+  while (lo <= hi){
+    var mid = (lo + hi) >>> 1, s = W2.segs[mid];
+    if (x < s.x0) hi = mid - 1;
+    else if (x >= s.x1) lo = mid + 1;
+    else return s;
   }
   return null;
 }
@@ -861,40 +866,64 @@ var KEYMAP = {
   ArrowDown: "down", KeyS: "down"
 };
 
+var heldSources = Object.create(null);
+function pressControl(source, k){
+  if (heldSources[source]) return;
+  heldSources[source] = k;
+  setKey(k, true);
+}
+function releaseControl(source){
+  var k = heldSources[source];
+  if (!k) return;
+  delete heldSources[source];
+  for (var id in heldSources) if (heldSources[id] === k) return;
+  setKey(k, false);
+}
+function clearControls(){
+  heldSources = Object.create(null);
+  input.left = false; input.right = false; holding = false;
+  Array.prototype.forEach.call(document.querySelectorAll(".pad.on"), function(el){ el.classList.remove("on"); });
+}
 window.addEventListener("keydown", function(e){
   var k = KEYMAP[e.code];
   if (!k) return;
   e.preventDefault();
-  if (e.repeat) return;
-  setKey(k, true);
+  if (!e.repeat) pressControl("key:" + e.code, k);
 });
 window.addEventListener("keyup", function(e){
-  var k = KEYMAP[e.code];
-  if (!k) return;
+  if (!KEYMAP[e.code]) return;
   e.preventDefault();
-  setKey(k, false);
+  releaseControl("key:" + e.code);
 });
+window.addEventListener("blur", clearControls);
 
-/* 切换窗口时可能收不到 keyup，避免返回后角色一直行走 */
-window.addEventListener("blur", function(){
-  input.left = false; input.right = false; holding = false;
-  Array.prototype.forEach.call(document.querySelectorAll(".pad.on"), function(el){ el.classList.remove("on"); });
-});
-
+/* 统一鼠标、触摸和笔；捕获后在按钮外松手/取消也能可靠结束长按。 */
+function bindPointerControl(el, k){
+  function source(e){ return "pointer:" + e.pointerId; }
+  function up(e){
+    releaseControl(source(e));
+    if (el !== cv){
+      var active = false;
+      for (var id in heldSources) if (heldSources[id] === k) active = true;
+      if (!active) el.classList.remove("on");
+    }
+  }
+  el.addEventListener("pointerdown", function(e){
+    if (e.button !== 0) return;
+    e.preventDefault();
+    if (el !== cv && padsEl && padsEl.classList.contains("hide")) return;
+    el.setPointerCapture(e.pointerId);
+    if (el !== cv) el.classList.add("on");
+    pressControl(source(e), k);
+  });
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("lostpointercapture", up);
+}
 Array.prototype.forEach.call(document.querySelectorAll(".pad"), function(el){
-  var k = el.getAttribute("data-k");
-  function down(e){ e.preventDefault(); el.classList.add("on"); setKey(k, true); }
-  function up(e){ e.preventDefault(); el.classList.remove("on"); setKey(k, false); }
-  el.addEventListener("touchstart", down, { passive: false });
-  el.addEventListener("touchend", up, { passive: false });
-  el.addEventListener("touchcancel", up, { passive: false });
-  el.addEventListener("mousedown", down);
-  el.addEventListener("mouseup", up);
-  el.addEventListener("mouseleave", up);
+  bindPointerControl(el, el.getAttribute("data-k"));
 });
-
-cv.addEventListener("touchstart", function(e){ e.preventDefault(); jump(); }, { passive: false });
-cv.addEventListener("mousedown", function(e){ e.preventDefault(); jump(); });
+bindPointerControl(cv, "jump");
 
 /* ---------- 小工具 ---------- */
 function overlap(ax, ay, aw, ah, bx, by, bw, bh){
@@ -910,8 +939,8 @@ function ceilGeometry(cr){
   var dw=textured?dh*ceilImg.width/ceilImg.height:CEIL_DW;
   return {x0:cr.x0,x1:cr.x1,dw:dw,dh:dh,start:Math.floor(cr.x0/dw)*dw,top:cr.y-dh*CEIL_ART_BOTTOM,textured:!!textured};
 }
-function ceilEdgeAt(cr,wx){
-  var g=ceilGeometry(cr);if(wx<g.x0||wx>g.x1)return null;
+function ceilEdgeAt(cr,wx,g){
+  g=g||ceilGeometry(cr);if(wx<g.x0||wx>g.x1)return null;
   if(!g.textured)return cr.y;
   var u=((wx-g.start)/g.dw)%1;if(u<0)u+=1;
   var f=u*ceilProf.length,k=Math.floor(f),a=ceilProf[k%ceilProf.length],b=ceilProf[(k+1)%ceilProf.length];
@@ -919,8 +948,8 @@ function ceilEdgeAt(cr,wx){
 }
 function ceilHitY(cr,x0,x1){
   var g=ceilGeometry(cr),lo=Math.max(x0,g.x0),hi=Math.min(x1,g.x1);if(hi<=lo)return null;
-  var bottom=Math.max(ceilEdgeAt(cr,lo),ceilEdgeAt(cr,hi));
-  if(g.textured){var step=g.dw/ceilProf.length;for(var x=g.start+Math.ceil((lo-g.start)/step)*step;x<hi;x+=step)bottom=Math.max(bottom,ceilEdgeAt(cr,x));}
+  var bottom=Math.max(ceilEdgeAt(cr,lo,g),ceilEdgeAt(cr,hi,g));
+  if(g.textured){var step=g.dw/ceilProf.length;for(var x=g.start+Math.ceil((lo-g.start)/step)*step;x<hi;x+=step)bottom=Math.max(bottom,ceilEdgeAt(cr,x,g));}
   return bottom;
 }
 function gearPos(g, t){ return { x: g.x + Math.sin(t * g.sp + g.ph) * g.span, y: g.y, r: g.r }; }
@@ -1447,7 +1476,7 @@ function drawFloor(){
   for (var pi = 0; pi + 1 < W2.segs.length; pi++){
     var pa = W2.segs[pi], pb = W2.segs[pi + 1];
     var gx0 = pa.x1, gx1 = pb.x0;
-    if (gx1 - gx0 < 8) continue;
+    if (gx1 - gx0 < 8 || gx1 < camX - 40 || gx0 > camX + W + 40) continue;
     /* 河段：缺口里是水不是岩石。水在 drawSea 里已经画过，这里再填紫色就会把水盖掉 */
     var wet = false;
     for (var sw = 0; sw < W2.seas.length; sw++){
@@ -1655,9 +1684,9 @@ function drawCeil(){
     var cr=W2.ceil[i],g=ceilGeometry(cr);if(g.x1<camX||g.x0>camX+W)continue;
     var top=Math.min(camY-100,cr.y-720),step=g.textured?g.dw/ceilProf.length:32;
     ctx.save();ctx.beginPath();ctx.moveTo(g.x0-camX,top);ctx.lineTo(g.x1-camX,top);
-    ctx.lineTo(g.x1-camX,ceilEdgeAt(cr,g.x1));
-    for(var wx=g.start+Math.floor((g.x1-g.start)/step)*step;wx>g.x0;wx-=step)ctx.lineTo(wx-camX,ceilEdgeAt(cr,wx));
-    ctx.lineTo(g.x0-camX,ceilEdgeAt(cr,g.x0));ctx.closePath();
+    ctx.lineTo(g.x1-camX,ceilEdgeAt(cr,g.x1,g));
+    for(var wx=g.start+Math.floor((g.x1-g.start)/step)*step;wx>g.x0;wx-=step)ctx.lineTo(wx-camX,ceilEdgeAt(cr,wx,g));
+    ctx.lineTo(g.x0-camX,ceilEdgeAt(cr,g.x0,g));ctx.closePath();
     ctx.fillStyle='#33264f';ctx.fill();ctx.clip();
     if(g.textured){for(var tx=g.start;tx<g.x1;tx+=g.dw)ctx.drawImage(ceilImg,tx-camX,g.top,g.dw,g.dh);}
     else{var gradient=ctx.createLinearGradient(0,top,0,cr.y);gradient.addColorStop(0,'#170f28');gradient.addColorStop(1,'#41305f');ctx.fillStyle=gradient;ctx.fillRect(g.x0-camX,top,g.x1-g.x0,cr.y-top);}
@@ -2436,6 +2465,8 @@ function render(){
   ctx.clearRect(0, 0, cv.width, cv.height);
   var dpr = Math.max(2, Math.min(window.devicePixelRatio || 1, 2));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  /* 暖白遮罩完全不透明之后，下面整张世界和 HUD 都不可见。 */
+  if (state === "win" && winT >= 2.1){ drawWin(); return; }
   ctx.save();
   if (shake > 0){
     ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 10 * shake);
@@ -2464,17 +2495,28 @@ function render(){
   drawWin();
 }
 
-var last = 0;
+var last = null, frameId = null;
 function loop(ts){
-  if (!last) last = ts;
-  var dt = Math.min(0.033, (ts - last) / 1000);
+  frameId = null;
+  if (document.hidden){ last = null; return; }
+  var dt = last === null ? 0 : Math.min(0.1, Math.max(0, (ts - last) / 1000));
   last = ts;
-  update(dt);
+  /* 低帧率补足真实时间；每步不超过 60Hz 的步长，最多六步，避免穿透与追帧雪崩。 */
+  var steps = Math.max(1, Math.ceil(dt * 60 - 1e-7));
+  for (var step = 0; step < steps; step++) update(dt / steps);
   render();
   syncReward();
-  requestAnimationFrame(loop);
+  frameId = requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+document.addEventListener("visibilitychange", function(){
+  last = null;
+  if (document.hidden){
+    clearControls();
+    if (frameId !== null) cancelAnimationFrame(frameId);
+    frameId = null;
+  } else if (frameId === null) frameId = requestAnimationFrame(loop);
+});
+frameId = requestAnimationFrame(loop);
 
 })();
 </script>

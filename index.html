@@ -1097,6 +1097,7 @@ var CONFIG = {
           var t = e.target;
           while (t && t !== d){
             if (t.tagName === "A"){
+              if (t.classList.contains("cake-entry") && hall.contentWindow.BirthdayProgress && !hall.contentWindow.BirthdayProgress.all()) return;
               var u = new URL(t.getAttribute("href") || "", d.baseURI);
               if (u.origin === window.location.origin && hallScenePath(u.pathname)){ hallDuck(); return; }
             }

@@ -233,20 +233,31 @@
       }, true);
     }
     paint();
+    window.addEventListener("pageshow", paint);
+    window.addEventListener("storage", paint);
   })();
 
+  var navigating = false, navTimer = 0, navRetry = 0;
+  window.addEventListener("pagehide", function(){ clearTimeout(navTimer); clearTimeout(navRetry); });
+  window.addEventListener("pageshow", function(e){
+    navigating = false;
+    document.getElementById("fade").classList.remove("on");
+    if (e.persisted && !inFrame && playing) startBgm();
+  });
   var links = document.querySelectorAll("a.hot, #list a");
   for (var i = 0; i < links.length; i++){
     (function(a){
       a.addEventListener("click", function(e){
         e.preventDefault();
+        if (navigating) return;
+        navigating = true;
         var href = a.getAttribute("href");
         var fade = document.getElementById("fade");
         fade.classList.add("on");
         if (!inFrame && typeof ramp === "function") ramp(0, 260);
-        setTimeout(function(){ location.href = href; }, 380);
+        navTimer = setTimeout(function(){ location.href = href; }, 380);
         /* 兜底：万一这次跳转被浏览器掐掉（偶发 ERR_ABORTED），别把人晾在全黑里 */
-        setTimeout(function(){
+        navRetry = setTimeout(function(){
           if (document.getElementById("fade") && document.getElementById("fade").classList.contains("on")){
             location.href = href;
           }
